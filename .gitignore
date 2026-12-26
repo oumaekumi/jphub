@@ -5,3 +5,9 @@ node_modules/
 .DS_Store
 Thumbs.db
 assets/coast.png
+JPHub-*.json
+JPHub-*.txt
+.env
+.env.*
+*.webm
+*.m4a

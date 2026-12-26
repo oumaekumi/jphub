@@ -1,9 +1,9 @@
 // Run with Node.js from the root of the repository.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const vm = require('node:vm');
 const { lessons, units, soundGroups, basics } = require('../course.js');
-const audio = vm.runInNewContext(fs.readFileSync('audio.js', 'utf8') + ';audioMap');
+const raw = fs.readFileSync('audio.js', 'utf8');
+const audio = JSON.parse(raw.match(/^const\s+audioMap\s*=\s*([\s\S]+);\s*$/)[1]);
 const check = (s) => assert(audio[s], 'Missing recording: ' + s);
 assert.equal(lessons.length, 24);
 assert.equal(units.length, 6);
@@ -52,10 +52,30 @@ for (const l of lessons) {
   check(l.write[3]);
 }
 const clips = [...new Set(Object.values(audio).map((v) => v[0]))];
+assert.deepEqual(
+  fs
+    .readdirSync('assets/audio')
+    .filter((x) => x.endsWith('.mp3'))
+    .sort(),
+  clips.map((k) => k + '.mp3').sort(),
+  'Recording directory and index differ',
+);
 for (const k of clips) {
   assert(/^[0-9a-f]{12}$/.test(k));
   const bin = fs.readFileSync('assets/audio/' + k + '.mp3');
   assert(bin.length > 1024 && bin[0] === 255 && (bin[1] & 224) === 224, k);
+  // speech.py writes raw MPEG-1 Layer III frames without ID3 metadata.
+  // Walk the complete stream to detect partial downloads and truncated tails.
+  let offset = 0;
+  while (offset < bin.length) {
+    const h = bin.readUInt32BE(offset);
+    assert.equal(h >>> 17, 0x7ffd, 'Invalid MP3 frame in ' + k);
+    const rate = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320][(h >>> 12) & 15];
+    const hz = [44100, 48000, 32000][(h >>> 10) & 3];
+    assert(rate && hz, k);
+    offset += Math.floor((144000 * rate) / hz) + ((h >>> 9) & 1);
+  }
+  assert.equal(offset, bin.length, 'Incomplete MP3 frame in ' + k);
 }
 console.log(
   'OK',

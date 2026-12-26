@@ -42,7 +42,8 @@ const day = (offset = 0) => {
 const link = (href, t, cls = '') => `<a class="${cls}" href="#${href}">${t}</a>`;
 const btn = (a, t, cls = '', title = '') =>
   `<button type="button" class="${cls}" data-a="${a}" ${title ? 'aria-label="' + esc(title) + '" title="' + esc(title) + '"' : ''}>${t}</button>`;
-const bar = (p) => `<div class="bar"><i style="width:${p}%"></i></div>`;
+const bar = (p) =>
+  `<div class="bar"><svg aria-hidden="true" width="100%" height="100%"><rect width="${p}%" height="100%" fill="currentColor"/></svg></div>`;
 const skills = [
   ['听力练习', '精听与理解', 'listen'],
   ['口语跟读', '模仿与录音', 'speak'],
@@ -60,97 +61,99 @@ const labels = [
   '写作练习',
   '随堂测验',
 ];
-const key = 'jphub-v1',
-  dbDefault = () => ({
-    v: 1,
-    current: 1,
-    steps: {},
-    stars: [],
-    days: {},
-    notes: {},
-    errors: [],
-    cards: {},
-    exams: {},
-    speed: 1,
-    goal: 3,
-  });
-let db = dbDefault(),
-  persist = true;
-function validate(data) {
-  if (
-    data?.v !== 1 ||
-    !Number.isInteger(data.current) ||
-    !lessons[data.current - 1] ||
-    ![0.7, 0.85, 1, 1.15].includes(data.speed) ||
-    ![1, 3, 5, 8].includes(data.goal)
-  )
-    throw Error();
-  for (const p of ['steps', 'days', 'notes', 'cards', 'exams'])
-    if (!data[p] || Object.getPrototypeOf(data[p]) !== Object.prototype) throw Error();
-  if (
-    !Array.isArray(data.stars) ||
-    !Array.isArray(data.errors) ||
-    data.stars.some((x) => !words.find((w) => w.key === x)) ||
-    data.errors.some(
-      (x) =>
-        typeof x !== 'string' ||
-        !/^([1-9]|1\d|2[0-4])-(listen|read|quiz|w(?:[0-9]|1[0-9]|2[0-3]))$/.test(x),
-    )
-  )
-    throw Error();
-  if (
-    Object.values(data.steps).some(
-      (a) => !Array.isArray(a) || a.some((x) => !phases.includes(x)) || new Set(a).size !== a.length,
-    ) ||
-    Object.values(data.notes).some((s) => typeof s !== 'string') ||
-    Object.values(data.days).some((v) => !Array.isArray(v) || v.some((x) => typeof x !== 'string')) ||
-    Object.values(data.exams).some((x) => !Number.isInteger(x) || x < 0 || x > 100)
-  )
-    throw Error();
-  for (const [k, c] of Object.entries(data.cards))
-    if (
-      !words.some((w) => w.key === k) ||
-      !Number.isInteger(c?.level) ||
-      c.level < 0 ||
-      c.level > 5 ||
-      !/^\d{4}-\d\d-\d\d$/.test(c.due)
-    )
-      throw Error();
-  return data;
-}
 const words = lessons.flatMap((l) =>
   l.words.map(([w, r, z], i) => ({ w, r, z, id: l.id, key: l.id + '-' + i })),
 );
-try {
-  const raw = localStorage.getItem(key);
-  if (raw) db = validate(JSON.parse(raw));
-} catch {
-  persist = false;
+const progressStore = createProgress({ lessons, phases, storage: () => window.localStorage });
+let db = progressStore.load();
+
+function warnUnsaved(e) {
+  e.preventDefault();
+  e.returnValue = true;
+}
+function storageNotice() {
+  const reason = progressStore.reason;
+  const notice = $('#storageAlert');
+  if (progressStore.pending) window.addEventListener('beforeunload', warnUnsaved);
+  else window.removeEventListener('beforeunload', warnUnsaved);
+  if (notice.dataset.reason === reason) return;
+  notice.dataset.reason = reason;
+  const messages = {
+    corrupt: '原学习记录无法读取，已暂停写入以保留原文件。可先下载原记录，再从头像菜单导入备份。',
+    conflict: '其他标签页已更改本机记录。本页已暂停保存，请导出本页记录后再刷新。',
+    unavailable: '无法写入浏览器存储。新进度暂存在此页，请导出记录或恢复存储后重试。',
+  };
+  notice.hidden = !reason;
+  notice.innerHTML = reason
+    ? `<p>${messages[reason]}</p><div class="actions">
+    ${progressStore.damaged !== null ? btn('original', '下载原记录', 'light small') : ''}
+    ${btn('export', '导出本页记录', 'light small')}
+    ${reason === 'unavailable' ? btn('resave', '重试保存', 'light small') : reason === 'conflict' ? btn('reload', '刷新', 'light small') : btn('profile', '管理备份', 'light small')}
+  </div>`
+    : '';
 }
 function save() {
-  try {
-    localStorage.setItem(key, JSON.stringify(db));
-    persist = true;
-  } catch {
-    persist = false;
-    toast('浏览器限制了存储，建议导出学习记录。');
+  const ok = progressStore.save(db);
+  storageNotice();
+  return ok;
+}
+function checkExternal() {
+  progressStore.isCurrent();
+  storageNotice();
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === null || e.key === progressStore.key) checkExternal();
+});
+window.addEventListener('pageshow', checkExternal);
+function downloadRecord(raw, original = false) {
+  if (raw === null) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([raw], { type: original ? 'text/plain' : 'application/json' }));
+  a.download = 'JPHub-' + day() + (original ? '-original.txt' : '.json');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function importProgress(data, restoring = false) {
+  const message = $('#backupMsg');
+  if (!message || !$('#dialog').open) return;
+  const label = restoring ? '恢复导入前的进度' : '导入备份';
+  const warn =
+    progressStore.damaged !== null
+      ? '原记录无法读取，请先下载原记录留存。'
+      : progressStore.pending
+        ? '本页含未保存的改动，请先导出。'
+        : '';
+  if (!confirm(warn + '确认' + label + '并替换本机记录？备份位于第 ' + data.current + ' 课。')) return;
+  if (!progressStore.replace(data)) {
+    storageNotice();
+    message.textContent =
+      progressStore.reason === 'conflict'
+        ? '别的标签页已更新进度，导入已取消。请先导出本页记录再刷新。'
+        : '未能写入，原进度仍然保留。请检查浏览器存储空间和权限。';
+    return;
   }
+  db = data;
+  storageNotice();
+  unitShown = -1;
+  $('#dialog').close();
+  go('home');
+  toast(restoring ? '已恢复导入前的记录' : '已导入学习记录');
 }
 const completed = (id) => (db.steps[id] || []).length === phases.length;
 const doneCount = () => lessons.filter((l) => completed(l.id)).length;
 const current = () => lessons[db.current - 1],
   nextPart = (id) => phases.find((x) => !db.steps[id]?.includes(x)) || 'words';
 const finished = (id) => db.steps[id] || [];
-function activity(item) {
+function activity(item, saveNow = true) {
   let a = (db.days[day()] ??= []);
   if (!a.includes(item)) a.push(item);
-  save();
+  if (saveNow) save();
 }
 function mark(id, p) {
   let steps = (db.steps[id] ??= []);
   if (!steps.includes(p)) {
     steps.push(p);
-    activity(id + '-' + p);
+    activity(id + '-' + p, false);
   }
   if (completed(id) && db.current === id)
     db.current =
@@ -190,22 +193,24 @@ const sound = (s, cls = '', t = '播放日语') =>
   `<button data-say="${esc(s)}" aria-label="${t}" title="${t}" class="sound ${cls}">${ic('sound', 18)}</button>`;
 let audio = null,
   queue = 0;
-function silence() {
+function silence(except) {
+  $$('.take audio').forEach((p) => {
+    if (p !== except) p.pause();
+  });
   queue++;
   if (audio) {
     audio.pause();
     audio = null;
   }
   $$('.voicing').forEach((x) => x.classList.remove('voicing'));
-  $('#listenBtn')?.classList.remove('playing');
 }
 function play(text, el, after, rate = db.speed) {
   const was = el?.classList.contains('voicing');
   silence();
   if (was) return;
-  const clip = audioMap[text];
+  const clip = typeof audioMap === 'undefined' ? null : audioMap[text];
   if (!clip) {
-    toast('暂时没有这段音频');
+    toast('音频暂不可用，可阅读原文或刷新重试。');
     return;
   }
   el?.classList.add('voicing');
@@ -218,6 +223,9 @@ function play(text, el, after, rate = db.speed) {
       audio = null;
       return true;
     }
+  };
+  audio.onerror = () => {
+    if (clear()) toast('音频加载中断，请重新播放或查看原文。');
   };
   audio.onended = () => {
     if (clear() && after) after();
@@ -240,7 +248,7 @@ const progress = () => {
     pct = Math.round((n / 24) * 100),
     today = db.days[day()]?.length || 0;
   return `<aside><div class="box summary"><div class="line"><h2>学习进度</h2>${btn('profile', ic('chart', 18), 'plain', '查看学习记录')}</div>
- <div class="stat"><div class="ring" style="--portion:${pct}%"><strong>${pct}<small>%</small></strong></div><div><b>初级上册</b><p>已完成 <em>${n}</em> / 24 课</p></div></div>
+ <div class="stat"><div class="ring" data-portion="${pct}"><strong>${pct}<small>%</small></strong></div><div><b>初级上册</b><p>已完成 <em>${n}</em> / 24 课</p></div></div>
  <div class="line"><strong>今日目标</strong>${btn('profile', today + ' / ' + db.goal + ' 项 ' + ic('right', 15), 'muted')}</div>${bar(Math.min(100, (today / db.goal) * 100))}
  <div class="week">${week()}</div></div>
  ${link('kana', '<span class="kanaIcon" lang="ja">あ</span><div><b>五十音图</b><p>从假名和发音开始</p></div>' + ic('right'), 'box kanaLink')}</aside>`;
@@ -350,7 +358,7 @@ const star = (k) =>
     db.stars.includes(k) ? '取消收藏' : '收藏到复习本',
   );
 function phonetic(text) {
-  const voice = audioMap[text]?.[1];
+  const voice = typeof audioMap === 'undefined' ? null : audioMap[text]?.[1];
   if (!voice) return '';
   const hira = voice.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
   return `<details class="reading"><summary>听读提示</summary><span lang="ja">${esc(hira)}</span><small>按合成音标注，ー 表示拉长一拍，助词按实际读音标记。</small></details>`;
@@ -438,67 +446,142 @@ function speakAll(el, i = 0) {
 function speaking(l) {
   return `<p>逐句听示范，跟读后录下自己的声音。对照原音，留意长音、停顿和句尾语调。</p>
  ${l.talk.map(([x, z], i) => `<div class="sample"><div><b lang="ja">${x}</b>${phonetic(x)}<p>${z}</p></div>${sound(x)}${btn('rec:' + i, ic('mic', 18), 'rec', '录音跟读')}</div><div id="take${i}" class="take"></div>`).join('')}
- <p class="muted">每次最多录制 30 秒，录音仅在本页回放，离开即清除。没有麦克风时可直接朗读。</p>
+ <p class="muted">每次最多录制 30 秒，切到后台会停止录音。录音仅在本页回放，离开即清除。没有麦克风时可直接朗读。</p>
  <label class="confirm"><input type="checkbox" id="spoken"> 我已开口跟读，并对照示范检查了发音</label>`;
 }
 let recorder = null,
-  recUrls = [],
-  micEpoch = 0;
-function stopRec() {
-  micEpoch++;
-  if (recorder) {
-    if (recorder.state !== 'inactive') recorder.stop();
-    recorder.stream.getTracks().forEach((t) => t.stop());
-    recorder = null;
+  requestId = 0,
+  micWaiting = false,
+  recordTimer = null;
+const recUrls = new Map();
+function releaseTracks(stream) {
+  stream?.getTracks().forEach((track) => track.stop());
+}
+function stopRec(discard = true) {
+  // Revoke pending permission requests logically. Late streams must be released
+  // before a recorder is created, including after navigating to another lesson.
+  requestId++;
+  micWaiting = false;
+  clearTimeout(recordTimer);
+  const r = recorder;
+  recorder = null;
+  if (r) {
+    try {
+      if (r.state !== 'inactive') r.stop();
+    } catch {
+      /* The browser already stopped the device. */
+    } finally {
+      releaseTracks(r.stream);
+    }
   }
-  recUrls.forEach((u) => URL.revokeObjectURL(u));
-  recUrls = [];
+  $$('.rec').forEach((b) => {
+    if (b.classList.contains('red') || b.dataset.waiting) {
+      b.classList.remove('red');
+      delete b.dataset.waiting;
+      b.innerHTML = ic('mic', 18);
+      b.setAttribute('aria-label', '录音跟读');
+      const take = b.parentElement.nextElementSibling;
+      if (take) take.textContent = discard ? '' : '录音已停止，麦克风已释放。';
+    }
+  });
+  if (discard) {
+    for (const [take, url] of recUrls) {
+      take.querySelector('audio')?.pause();
+      take.replaceChildren();
+      URL.revokeObjectURL(url);
+    }
+    recUrls.clear();
+  }
 }
 async function record(i, b) {
+  if (micWaiting) {
+    stopRec(false);
+    return;
+  }
   if (recorder) {
-    if (recorder.state === 'recording') recorder.stop();
+    if (recorder.state === 'recording') {
+      try {
+        recorder.stop();
+        releaseTracks(recorder.stream);
+      } catch {
+        stopRec(false);
+      }
+    }
     return;
   }
   silence();
-  const token = ++micEpoch,
+  const token = ++requestId,
     take = $('#take' + i);
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     take.textContent = '当前浏览器不支持录音，请用 HTTPS 或本机浏览器打开，也可直接跟读。';
     return;
   }
+  if (recUrls.has(take)) {
+    URL.revokeObjectURL(recUrls.get(take));
+    recUrls.delete(take);
+  }
   let stream;
   try {
+    micWaiting = true;
+    b.dataset.waiting = '1';
+    b.setAttribute('aria-label', '取消录音请求');
+    take.textContent = '等待麦克风权限，点击录音按钮可取消。';
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    if (token !== micEpoch) {
-      stream.getTracks().forEach((t) => t.stop());
+    if (token !== requestId || document.hidden || !b.isConnected) {
+      releaseTracks(stream);
       return;
     }
+    micWaiting = false;
+    delete b.dataset.waiting;
     const r = (recorder = new MediaRecorder(stream)),
       chunks = [];
     r.ondataavailable = (e) => {
-      if (e.data.size) chunks.push(e.data);
+      if (token === requestId && e.data.size) chunks.push(e.data);
+    };
+    r.onerror = () => {
+      if (token !== requestId) return;
+      stopRec(false);
+      take.textContent = '录音中断，请检查设备后重试。';
     };
     r.onstop = () => {
-      stream.getTracks().forEach((t) => t.stop());
-      if (token !== micEpoch) return;
+      releaseTracks(stream);
+      if (token !== requestId) return;
+      clearTimeout(recordTimer);
       recorder = null;
       b.classList.remove('red');
       b.innerHTML = ic('mic', 18);
+      b.setAttribute('aria-label', '录音跟读');
+      if (!chunks.length) {
+        take.textContent = '未收到录音数据，请重试。';
+        return;
+      }
+      const player = document.createElement('audio');
+      player.controls = true;
+      player.setAttribute('aria-label', '回听录音');
       const url = URL.createObjectURL(new Blob(chunks, { type: r.mimeType }));
-      recUrls.push(url);
-      take.innerHTML = '<audio controls aria-label="回听录音" src="' + url + '"></audio>';
+      recUrls.set(take, url);
+      player.src = url;
+      player.onplay = () => {
+        silence(player);
+      };
+      player.onerror = () => {
+        take.textContent = '浏览器无法回放此录音，请重试。';
+      };
+      take.replaceChildren(player);
     };
     r.start();
     b.classList.add('red');
+    b.setAttribute('aria-label', '停止录音');
     b.innerHTML = ic('pause', 16, true);
     take.textContent = '录音中… 再点一次停止';
-    setTimeout(() => {
-      if (r.state === 'recording') r.stop();
+    recordTimer = setTimeout(() => {
+      if (token === requestId && r.state === 'recording') record(i, b);
     }, 30000);
   } catch {
-    recorder = null;
-    stream?.getTracks().forEach((t) => t.stop());
-    take.textContent = '没有取得麦克风权限。可在浏览器允许录音后重试，或直接开口跟读。';
+    releaseTracks(stream);
+    if (token !== requestId) return;
+    stopRec(false);
+    take.textContent = '未能开始录音。请检查麦克风与权限，也可以直接开口跟读。';
   }
 }
 function writing(l) {
@@ -769,7 +852,7 @@ function known(ok) {
   c.due = day([0, 1, 3, 7, 14, 30][c.level]);
   db.cards[w.key] = c;
   if (!ok) cardRun.push(w);
-  else activity('card-' + w.key);
+  else activity('card-' + w.key, false);
   save();
   render();
 }
@@ -788,6 +871,7 @@ function about() {
  <a class="muted" href="https://github.com/oumaekumi/jphub">GitHub · oumaekumi/jphub ${ic('right')}</a></div></div>`;
 }
 function search() {
+  if (recorder || micWaiting) stopRec(false);
   modal(
     '搜索课程和词汇',
     '<input id="query" type="search" autocomplete="off" placeholder="输入中文、日语、假名或课号" aria-label="搜索"><div id="hits"></div>',
@@ -828,18 +912,23 @@ function search() {
   input.oninput();
 }
 function profile() {
+  if (recorder || micWaiting) stopRec(false);
+  const previous = progressStore.previous();
   modal(
     '我的学习',
     `<p>连续学习 ${streak()} 天，已经完成 ${doneCount()} 课。本周记录如下。</p><div class="week">${week()}</div>
  <label class="line">每日目标<select id="goal">${[1, 3, 5, 8].map((x) => `<option value="${x}" ${db.goal === x ? 'selected' : ''}>${x} 项</option>`).join('')}</select></label>
  <label class="line">朗读语速<select id="rate">${[0.7, 0.85, 1, 1.15].map((x) => `<option value="${x}" ${db.speed === x ? 'selected' : ''}>${x}×</option>`).join('')}</select></label>
- <p>完成一个课内环节、一次测验或记住一张词卡各计一项。每天同一项只计一次。</p><h3>进度备份</h3><p>学习记录仅保存在此浏览器。切换设备或网址前，请导出备份。导入后将替换当前记录。</p>
- <div class="actions">${btn('export', '导出记录', 'light')}${btn('import', '导入记录', 'light')}</div><input hidden id="load" type="file" accept=".json"> `,
+ <p>完成一个课内环节、一次测验或记住一张词卡各计一项。每天同一项只计一次。</p><h3>进度备份</h3><p>学习记录仅保存在此浏览器。切换设备或网址前，请导出备份。导入会替换本机记录，并保留最近一次导入前的存档。备份含短文，请妥善保管。</p>
+ <p id="backupMsg" role="status"></p><div class="actions">${previous ? btn('restore', '恢复上次记录', 'light') : ''}${btn('export', '导出记录', 'light')}${btn('import', '导入记录', 'light')}</div><input hidden id="load" type="file" accept=".json"> `,
   );
   $('#goal').onchange = (e) => {
     db.goal = Number(e.target.value);
     save();
-    if (location.hash === '#home' || !location.hash) $('#app').innerHTML = home();
+    if (location.hash === '#home' || !location.hash) {
+      $('#app').innerHTML = home();
+      updateRing();
+    }
   };
   $('#rate').onchange = (e) => {
     db.speed = Number(e.target.value);
@@ -848,27 +937,33 @@ function profile() {
     if (b) b.innerHTML = ic('sound') + ' ' + db.speed + '×';
   };
   $('#load').onchange = async (e) => {
-    const f = e.target.files[0];
+    const input = e.target,
+      f = input.files[0];
     if (!f) return;
+    const notice = $('#backupMsg');
     try {
-      if (f.size > 3e6) throw Error();
-      const data = validate(JSON.parse(await f.text()));
-      if (confirm('以备份中的 ' + data.current + ' 课进度替换当前本机记录？')) {
-        db = data;
-        save();
-        $('#dialog').close();
-        go('home');
-        toast('已导入学习记录');
+      if (f.size > progressStore.limit) {
+        notice.textContent = '备份超过 3 MB，未导入。';
+        return;
       }
+      const data = progressStore.decode(await f.text());
+      if (input.isConnected) importProgress(data);
     } catch {
-      toast('无法读取，请使用 JPHub 导出的有效备份。');
+      notice.textContent = '备份内容或版本无效。当前记录未更改。';
+    } finally {
+      input.value = '';
     }
-    e.target.value = '';
   };
+  const restore = $('[data-a="restore"]');
+  if (restore) restore.onclick = () => importProgress(previous.data, true);
 }
 function go(route) {
   if (location.hash === '#' + route) render();
   else location.hash = route;
+}
+function updateRing() {
+  const ring = $('.ring');
+  if (ring) ring.style.setProperty('--portion', Number(ring.dataset.portion) + '%');
 }
 function render() {
   silence();
@@ -880,6 +975,8 @@ function render() {
   exam = null;
   pass = false;
   let [page, a, b] = (location.hash.slice(1) || 'home').split('/');
+  if (page === 'review' && !['words', 'errors', 'notes'].includes(a)) a = 'words';
+  if (page === 'practice' && !skills.some((x) => x[2] === a)) a = undefined;
   if (page !== 'cards') cardRun = null;
   if (page !== 'home') unitShown = -1;
   let view;
@@ -897,7 +994,9 @@ function render() {
     view = home();
   }
   header(page);
-  $('#app').innerHTML = (persist ? '' : '<p>当前浏览器未启用本地存储，请及时导出记录。</p>') + view;
+  $('#app').innerHTML = view;
+  storageNotice();
+  updateRing();
   if (exam) nextQuestion();
   if (lessonNow && ['read', 'listen', 'quiz'].includes(partNow))
     showQ(question(lessonNow.id + '-' + partNow));
@@ -925,6 +1024,7 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
+  if ((micWaiting || recorder) && !el.classList.contains('rec')) stopRec(false);
   if (el.dataset.say) {
     play(el.dataset.say, el);
     return;
@@ -945,6 +1045,7 @@ document.addEventListener('click', (e) => {
     case 'unit':
       unitShown = i;
       $('#app').innerHTML = home();
+      updateRing();
       break;
     case 'star':
       db.stars = db.stars.includes(v) ? db.stars.filter((x) => x !== v) : [...db.stars, v];
@@ -1020,14 +1121,18 @@ document.addEventListener('click', (e) => {
     case 'import':
       $('#load').click();
       break;
-    case 'export': {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' }));
-      a.download = 'JPHub-' + day() + '.json';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    case 'export':
+      downloadRecord(JSON.stringify(db));
       break;
-    }
+    case 'original':
+      downloadRecord(progressStore.damaged, true);
+      break;
+    case 'resave':
+      if (save()) toast('进度已保存');
+      break;
+    case 'reload':
+      location.reload();
+      break;
   }
 });
 document.addEventListener('keydown', (e) => {
@@ -1039,6 +1144,12 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     search();
   }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    silence();
+    if (recorder || micWaiting) stopRec(false);
+  } else checkExternal();
 });
 window.addEventListener('hashchange', render);
 window.addEventListener('pagehide', () => {

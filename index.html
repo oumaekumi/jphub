@@ -2,6 +2,11 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; form-action 'none'; base-uri 'none'; object-src 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf9f6" />
     <meta
@@ -10,14 +15,18 @@
     />
     <title>JPHub · 日语自习室</title>
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=2" />
     <script defer src="course.js"></script>
     <script defer src="audio.js"></script>
-    <script defer src="app.js"></script>
+    <script defer src="progress.js?v=2"></script>
+    <script defer src="app.js?v=2"></script>
   </head>
   <body>
     <header id="nav"></header>
-    <main id="app" tabindex="-1"></main>
+    <div class="wrap storage-alert" role="status" id="storageAlert" hidden></div>
+    <main id="app" tabindex="-1">
+      <p>正在打开课件。如果长时间没有显示，请刷新页面，或检查离线包是否已完整解压。</p>
+    </main>
     <footer><span>JPHub　·　日语自习室</span><a href="#about">学习路线与资源说明</a></footer>
     <dialog id="dialog"></dialog>
     <div id="toast" role="status"></div>
