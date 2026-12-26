@@ -1,0 +1,1048 @@
+'use strict';
+const $ = (s) => document.querySelector(s),
+  $$ = (s) => [...document.querySelectorAll(s)];
+const glyph = {
+  book: 'M12 6Q8 3 2 5V20Q8 18 12 21Q16 18 22 20V5Q16 3 12 6V21',
+  home: 'm3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
+  target: 'M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 12l9-9m0 0v5m0-5h-5',
+  mark: 'M5 4q0-1 1-1h12q1 0 1 1v17l-7-4-7 4Z',
+  search: 'M17 10.5a6.8 6.8 0 1 1-13.6 0 6.8 6.8 0 1 1 13.6 0ZM16 16l5 5',
+  arr: 'M4 12h16m-6-6 6 6-6 6',
+  right: 'm9 6 6 6-6 6',
+  back: 'M20 12H4m6-6-6 6 6 6',
+  down: 'm6 9 6 6 6-6',
+  close: 'm6 6 12 12M6 18 18 6',
+  check: 'm4 13 5 5L20 6',
+  play: 'M6 4v16l13-8Z',
+  sound: 'M3 9v6h4l5 4V5L7 9H3m12-1q4 4 0 8m3-11q7 7 0 14',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
+  mic: 'M9 6a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0ZM5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8',
+  chart: 'M5 20v-6m7 6V4m7 16V9',
+  pen: 'm4 16-1 5 5-1L21 7l-4-4Zm10-10 4 4',
+  repeat: 'M4 12a8 8 0 1 1 2 5M4 6v6h6',
+  calendar: 'M3 5h18v16H3Zm5-3v6m8-6v6M3 11h18',
+  fire: 'M12 22C1 22 2 12 7 7q0 4 3 4 3-3 2-10c9 6 12 21 0 21Z',
+  pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
+  star: 'M12 2l3 6.5 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-5 7-1Z',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+};
+const ic = (k, w = 19, fill = false) =>
+  `<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${glyph[k]}"/></svg>`;
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m],
+  );
+const num = (i) => String(i).padStart(2, '0');
+const day = (offset = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return [d.getFullYear(), num(d.getMonth() + 1), num(d.getDate())].join('-');
+};
+const link = (href, t, cls = '') => `<a class="${cls}" href="#${href}">${t}</a>`;
+const btn = (a, t, cls = '', title = '') =>
+  `<button type="button" class="${cls}" data-a="${a}" ${title ? 'aria-label="' + esc(title) + '" title="' + esc(title) + '"' : ''}>${t}</button>`;
+const bar = (p) => `<div class="bar"><i style="width:${p}%"></i></div>`;
+const skills = [
+  ['听力练习', '精听与理解', 'listen'],
+  ['口语跟读', '模仿与录音', 'speak'],
+  ['阅读理解', '短文与问答', 'read'],
+  ['写作练习', '组句与表达', 'write'],
+];
+const phases = ['words', 'grammar', 'talk', ...skills.map((x) => x[2]), 'quiz'];
+const labels = [
+  '核心词汇',
+  '语法讲解',
+  '情景对话',
+  '听力练习',
+  '口语跟读',
+  '阅读理解',
+  '写作练习',
+  '随堂测验',
+];
+const key = 'jphub-v1',
+  dbDefault = () => ({
+    v: 1,
+    current: 1,
+    steps: {},
+    stars: [],
+    days: {},
+    notes: {},
+    errors: [],
+    cards: {},
+    exams: {},
+    speed: 1,
+    goal: 3,
+  });
+let db = dbDefault(),
+  persist = true;
+function validate(data) {
+  if (
+    data?.v !== 1 ||
+    !Number.isInteger(data.current) ||
+    !lessons[data.current - 1] ||
+    ![0.7, 0.85, 1, 1.15].includes(data.speed) ||
+    ![1, 3, 5, 8].includes(data.goal)
+  )
+    throw Error();
+  for (const p of ['steps', 'days', 'notes', 'cards', 'exams'])
+    if (!data[p] || Object.getPrototypeOf(data[p]) !== Object.prototype) throw Error();
+  if (
+    !Array.isArray(data.stars) ||
+    !Array.isArray(data.errors) ||
+    data.stars.some((x) => !words.find((w) => w.key === x)) ||
+    data.errors.some(
+      (x) =>
+        typeof x !== 'string' ||
+        !/^([1-9]|1\d|2[0-4])-(listen|read|quiz|w(?:[0-9]|1[0-9]|2[0-3]))$/.test(x),
+    )
+  )
+    throw Error();
+  if (
+    Object.values(data.steps).some(
+      (a) => !Array.isArray(a) || a.some((x) => !phases.includes(x)) || new Set(a).size !== a.length,
+    ) ||
+    Object.values(data.notes).some((s) => typeof s !== 'string') ||
+    Object.values(data.days).some((v) => !Array.isArray(v) || v.some((x) => typeof x !== 'string')) ||
+    Object.values(data.exams).some((x) => !Number.isInteger(x) || x < 0 || x > 100)
+  )
+    throw Error();
+  for (const [k, c] of Object.entries(data.cards))
+    if (
+      !words.some((w) => w.key === k) ||
+      !Number.isInteger(c?.level) ||
+      c.level < 0 ||
+      c.level > 5 ||
+      !/^\d{4}-\d\d-\d\d$/.test(c.due)
+    )
+      throw Error();
+  return data;
+}
+const words = lessons.flatMap((l) =>
+  l.words.map(([w, r, z], i) => ({ w, r, z, id: l.id, key: l.id + '-' + i })),
+);
+try {
+  const raw = localStorage.getItem(key);
+  if (raw) db = validate(JSON.parse(raw));
+} catch {
+  persist = false;
+}
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(db));
+    persist = true;
+  } catch {
+    persist = false;
+    toast('浏览器限制了存储，建议导出学习记录。');
+  }
+}
+const completed = (id) => (db.steps[id] || []).length === phases.length;
+const doneCount = () => lessons.filter((l) => completed(l.id)).length;
+const current = () => lessons[db.current - 1],
+  nextPart = (id) => phases.find((x) => !db.steps[id]?.includes(x)) || 'words';
+const finished = (id) => db.steps[id] || [];
+function activity(item) {
+  let a = (db.days[day()] ??= []);
+  if (!a.includes(item)) a.push(item);
+  save();
+}
+function mark(id, p) {
+  let steps = (db.steps[id] ??= []);
+  if (!steps.includes(p)) {
+    steps.push(p);
+    activity(id + '-' + p);
+  }
+  if (completed(id) && db.current === id)
+    db.current =
+      lessons.find((l) => l.id > id && !completed(l.id))?.id ||
+      lessons.find((l) => !completed(l.id))?.id ||
+      id;
+  save();
+}
+const streak = () => {
+  let d = 0,
+    k = db.days[day()] ? 0 : 1;
+  while (db.days[day(-k - d)]?.length) d++;
+  return d;
+};
+let timer;
+function toast(s) {
+  $('#toast').textContent = s;
+  $('#toast').classList.add('show');
+  clearTimeout(timer);
+  timer = setTimeout(() => $('#toast').classList.remove('show'), 2800);
+}
+const avatar = `<svg viewBox="0 0 44 44" aria-hidden="true" width="40"><circle cx="22" cy="22" r="22" fill="#ffebcd"/><g stroke="#443c37" stroke-width="1.45" stroke-linejoin="round"><path fill="#fff9ef" d="M8 21 9 9q2-2 10 5h7l8-5q2 0 2 12c9 22-39 22-28 0Z"/><path fill="#f5a54f" stroke="none" d="m9 21 1-11 8 5q-1 6-9 6M26 15l8-5 1 11q-6 1-9-6"/><path d="M15 22v3m14-3v3m-10 2q2 3 3 0 2 3 4 0M5 25l6 1m-6 3 6-1m22-2 6-1m-6 3 6 1" fill="none" stroke-linecap="round"/></g><ellipse cx="22" cy="25" rx="1.6" ry="1.2" fill="#754334"/></svg>`;
+function header(page) {
+  const tabs = [
+    ['home', '学习首页', 'home'],
+    ['catalog', '课程目录', 'book'],
+    ['practice', '专项训练', 'target'],
+    ['review', '复习本', 'mark'],
+  ];
+  const active =
+    { lesson: 'catalog', kana: 'catalog', exam: 'practice', cards: 'review', about: 'catalog' }[page] ||
+    page;
+  $('#nav').innerHTML =
+    `<div class="wrap top">${link('home', '<img src="assets/mark.svg" alt="">JPHub', 'brand')}<nav>${tabs.map(([p, t, k]) => link(p, ic(k, 18) + t, p === active ? 'on' : '')).join('')}</nav><div class="tools">${btn('search', ic('search', 22), 'plain', '搜索课程和词汇')}<b></b>${btn('profile', ic('fire', 20, true) + streak() + ' 天', 'flame', '连续学习天数')}${btn('profile', avatar, 'avatar', '我的学习与设置')}</div></div>`;
+}
+const sound = (s, cls = '', t = '播放日语') =>
+  `<button data-say="${esc(s)}" aria-label="${t}" title="${t}" class="sound ${cls}">${ic('sound', 18)}</button>`;
+let audio = null,
+  queue = 0;
+function silence() {
+  queue++;
+  if (audio) {
+    audio.pause();
+    audio = null;
+  }
+  $$('.voicing').forEach((x) => x.classList.remove('voicing'));
+  $('#listenBtn')?.classList.remove('playing');
+}
+function play(text, el, after, rate = db.speed) {
+  const was = el?.classList.contains('voicing');
+  silence();
+  if (was) return;
+  const clip = audioMap[text];
+  if (!clip) {
+    toast('暂时没有这段音频');
+    return;
+  }
+  el?.classList.add('voicing');
+  const token = queue;
+  audio = new Audio('assets/audio/' + clip[0] + '.mp3');
+  audio.playbackRate = rate;
+  const clear = () => {
+    if (token === queue) {
+      el?.classList.remove('voicing');
+      audio = null;
+      return true;
+    }
+  };
+  audio.onended = () => {
+    if (clear() && after) after();
+  };
+  audio.play().catch(() => {
+    if (clear()) toast('音频未能加载，请检查网络或本地资源。');
+  });
+}
+function modal(title, body) {
+  const d = $('#dialog');
+  d.innerHTML = `<div class="line"><h2>${title}</h2>${btn('close', ic('close', 23), 'plain', '关闭')}</div>${body}`;
+  if (!d.open) d.showModal();
+}
+const skillCards = (id) =>
+  `<div class="skills">${skills.map(([t, z, p], i) => link((id ? 'lesson/' + id + '/' : 'practice/') + p, `<div><strong>${t}</strong><span>${z}</span></div><i class="spot spot${i}"></i>`, 'skill skill' + i)).join('')}</div>`;
+const head = (title, sub, aside = '') =>
+  `<div class="line heading"><div><h1>${title}</h1><p>${sub}</p></div>${aside}</div>`;
+const progress = () => {
+  const n = doneCount(),
+    pct = Math.round((n / 24) * 100),
+    today = db.days[day()]?.length || 0;
+  return `<aside><div class="box summary"><div class="line"><h2>学习进度</h2>${btn('profile', ic('chart', 18), 'plain', '查看学习记录')}</div>
+ <div class="stat"><div class="ring" style="--portion:${pct}%"><strong>${pct}<small>%</small></strong></div><div><b>初级上册</b><p>已完成 <em>${n}</em> / 24 课</p></div></div>
+ <div class="line"><strong>今日目标</strong>${btn('profile', today + ' / ' + db.goal + ' 项 ' + ic('right', 15), 'muted')}</div>${bar(Math.min(100, (today / db.goal) * 100))}
+ <div class="week">${week()}</div></div>
+ ${link('kana', '<span class="kanaIcon" lang="ja">あ</span><div><b>五十音图</b><p>从假名和发音开始</p></div>' + ic('right'), 'box kanaLink')}</aside>`;
+};
+function week() {
+  const weekday = (new Date().getDay() + 6) % 7;
+  return [...'一二三四五六日']
+    .map(
+      (v, i) =>
+        `<span class="${i === weekday ? 'today' : ''}">${v}<b class="${db.days[day(i - weekday)]?.length ? 'hit' : ''}">${db.days[day(i - weekday)]?.length ? ic('check', 14) : Number(day(i - weekday).slice(-2))}</b></span>`,
+    )
+    .join('');
+}
+let unitShown = -1;
+const unitLessons = (i) => lessons.slice(i * 4, i * 4 + 4);
+function listLessons(arr, mode) {
+  return arr
+    .map((l) => {
+      const { id, title, jp } = l,
+        done = completed(id),
+        active = db.current === id && !done,
+        part = mode || nextPart(id);
+      const tag = mode
+        ? finished(id).includes(mode)
+          ? '已练习'
+          : '去练习'
+        : done
+          ? '已完成'
+          : finished(id).length
+            ? '学习中'
+            : active
+              ? '当前课程'
+              : '';
+      return link(
+        'lesson/' + id + '/' + part,
+        `<span class="number">${done ? ic('check') : num(id)}</span><div><strong>${title}</strong><p lang="ja">${jp}</p></div><small>${tag}</small><span class="rowarrow">${ic(active ? 'play' : 'right', active ? 13 : 17, active)}</span>`,
+        'lessonRow ' + (active ? 'active' : done ? 'done' : ''),
+      );
+    })
+    .join('');
+}
+function unitList(i, mode) {
+  return `<div class="box unit"><div class="line"><b><em>第 ${num(i + 1)} 单元</em>${units[i]}</b>${mode ? '' : link('exam/' + (i + 1), '单元测验 ' + (db.exams[i + 1] != null ? db.exams[i + 1] + '%' : '') + ic('right', 15), 'muted')}</div>${listLessons(unitLessons(i), mode)}</div>`;
+}
+function home() {
+  const l = current(),
+    id = l.id,
+    started = finished(id).length;
+  if (unitShown === -1) unitShown = Math.floor((id - 1) / 4);
+  return `<section class="hero"><div class="heroText"><div class="eyebrow">${link('catalog', '初级上册 ' + ic('down', 14))}<i></i>第 ${num(id)} 课</div>
+ <h1>${l.title}</h1><div class="jptitle" lang="ja">${l.jp}${sound(l.jp)}</div>
+ <div class="start">${link('lesson/' + id + '/' + nextPart(id), (completed(id) ? '复习课程' : started ? '继续学习' : '开始学习') + ic('arr', 20), 'primary')}<span>${ic('clock', 16)} 约 25 分钟</span></div></div></section>
+ ${skillCards(id)}
+ <div class="columns"><section><div class="line sectionTitle"><h2>课程学习</h2>${link('catalog', '全部课程 ' + ic('right', 16), 'muted')}</div>
+ <div class="unitTabs">${units.map((_, i) => btn('unit:' + i, '第' + '一二三四五六'[i] + '单元', unitShown === i ? 'selected' : '')).join('')}</div>
+ ${unitList(unitShown)}</section>${progress()}</div>`;
+}
+function catalog() {
+  return (
+    head(
+      '课程目录',
+      '标准日本语 · 第二版　/　初级上册　·　6 单元，24 课',
+      link('about', 'N5 → N1 学习路线 ' + ic('right'), 'light'),
+    ) +
+    `<section class="intro">${link('kana', '<span class="kanaIcon">あ</span><div><strong>入门单元 · 五十音图</strong><p>清音、浊音、拗音与特殊音拍</p></div>' + ic('right'), 'box kanaLink')}
+ ${link('exam/0', ic('target', 31) + '<div><strong>初级上册 · 综合测验</strong><p>词汇、语法、听力与阅读 · 24 题</p></div>' + ic('right'), 'box kanaLink')}</section>
+ <div class="catalog">${units.map((_, i) => unitList(i)).join('')}</div>`
+  );
+}
+function practice(mode) {
+  const item = skills.find((x) => x[2] === mode);
+  return (
+    head(
+      '专项训练',
+      '按技能选择练习，每次完成一项也会记入对应课程。',
+      link('exam/0', '综合测验 ' + ic('arr'), 'primary'),
+    ) +
+    skillCards() +
+    (item
+      ? `<h2 class="space">${item[0]} · 选择课程</h2><div class="catalog">${units.map((_, i) => unitList(i, mode)).join('')}</div>`
+      : `<h2 class="space">单元测验</h2><div class="catalog">${units.map((unit, i) => link('exam/' + (i + 1), `<div><b>第 ${i + 1} 单元　${unit}</b><p>第 ${i * 4 + 1}–${i * 4 + 4} 课 · 8 道题</p></div><span>${db.exams[i + 1] != null ? '最高 ' + db.exams[i + 1] + '%' : ''}${ic('right')}</span>`, 'box testLink')).join('')}</div>`)
+  );
+}
+let lessonNow,
+  partNow,
+  exam = null,
+  choice = null,
+  kanaset = 0,
+  kata = false,
+  cardRun = null,
+  tiles = [],
+  placed = [],
+  pass = false;
+const shuffled = (a) => {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+};
+const star = (k) =>
+  btn(
+    'star:' + k,
+    ic('star', 19, db.stars.includes(k)),
+    'star ' + (db.stars.includes(k) ? 'saved' : ''),
+    db.stars.includes(k) ? '取消收藏' : '收藏到复习本',
+  );
+function phonetic(text) {
+  const voice = audioMap[text]?.[1];
+  if (!voice) return '';
+  const hira = voice.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+  return `<details class="reading"><summary>听读提示</summary><span lang="ja">${esc(hira)}</span><small>按合成音标注，ー 表示拉长一拍，助词按实际读音标记。</small></details>`;
+}
+function kanaHelp() {
+  return `<details class="supp"><summary>入门速查 · 助词、数字与时间</summary>
+ <h3>从句子结尾找意思</h3><p>日语常把谓语放在末尾。先听句尾，再看名词后面的小词。比如 私は学校へ行きます，は 提示话题「我」，へ 指方向「学校」，行きます 表示「去」。助词 は、へ、を 分别读 wa、e、o。</p>
+ <h3>数字的组合</h3><p>一 いち、二 に、三 さん、四 よん／し、五 ご、六 ろく、七 なな／しち、八 はち、九 きゅう／く、十 じゅう。十一是 じゅういち，二十是 にじゅう。百 ひゃく、千 せん、一万 いちまん。三百、六百、八百分别读 さんびゃく、ろっぴゃく、はっぴゃく。</p>
+ <h3>时刻与时长</h3><p>几点用数字加 時（じ），注意四時 よじ、七時 しちじ、九時 くじ。六時半 是六点半，六時間 是六小时。分钟用 分，常见读法有 一分 いっぷん、五分 ごふん、十分 じゅっぷん。</p>
+ <h3>动词分组</h3><p>从基本形看，する、来る 和 ～する 属于三类。以 る 结尾且前一拍在い段或え段的词常是二类，例如 見る、食べる。帰る、入る、走る 是一类例外。其余以 う、く、ぐ、す、つ、ぬ、ぶ、む 等结尾的动词属于一类。</p>
+ </details>`;
+}
+function wordRow({ w, r, z, key: k }) {
+  return `<div class="word"><div><b lang="ja">${w}</b><span lang="ja">${r}</span></div><span>${z}</span>${sound(w)}${star(k)}</div>`;
+}
+function lessonPage(l, p) {
+  lessonNow = l;
+  partNow = p;
+  const n = l.id,
+    idx = phases.indexOf(p);
+  if (!completed(n)) {
+    db.current = n;
+    save();
+  }
+  const crumbs = `${link('catalog', ic('back', 17) + ' 课程目录')}<span>/</span>初级上册<span>/</span>第 ${num(Math.ceil(n / 4))} 单元`;
+  const main = () => {
+    switch (p) {
+      case 'words':
+        return `<p>先听发音，再读假名。点击星号把词加入复习本。</p><div class="wordlist">${words
+          .filter((w) => w.id === n)
+          .slice(0, 12)
+          .map(wordRow)
+          .join(
+            '',
+          )}</div><details class="supp"><summary>课内补充词 · 12 个</summary><div class="wordlist">${words
+          .filter((w) => w.id === n)
+          .slice(12)
+          .map(wordRow)
+          .join(
+            '',
+          )}</div></details>${link('exam/v' + n, '本课词义自测 · 12 题 ' + ic('arr', 16), 'light small')}`;
+      case 'grammar':
+        return l.grammar
+          .map(
+            ([form, note, example, cn], i) =>
+              `<article><h3><em>${num(i + 1)}</em> ${form}</h3><p>${note}</p><div class="sample"><div><b lang="ja">${example}</b>${phonetic(example)}<p>${cn}</p></div>${sound(example)}</div></article>`,
+          )
+          .join('');
+      case 'talk':
+        return `<div class="line"><p>先听一遍，再分角色朗读。</p>${btn('allTalk', ic('play', 13, true) + ' 连续播放', 'light small')}</div>${dialogue(l)}`;
+      case 'listen':
+      case 'read':
+      case 'quiz':
+        return '<div id="question"></div>';
+      case 'speak':
+        return speaking(l);
+      case 'write':
+        return writing(l);
+    }
+  };
+  return `<div class="crumb">${crumbs}</div>${head('第 ' + num(n) + ' 课　' + l.title, l.goal, btn('speed', ic('sound') + ' ' + db.speed + '×', 'light'))}
+ <div class="study"><aside class="box phases"><b>本课进度　${finished(n).length} / 8</b>${bar(finished(n).length * 12.5)}
+ ${phases.map((phase, i) => link('lesson/' + n + '/' + phase, '<span>' + num(i + 1) + '</span>' + labels[i] + (finished(n).includes(phase) ? ic('check', 16) : ''), phase === p ? 'selected' : '')).join('')}</aside>
+ <section class="box sheet"><div class="line"><h2>${labels[idx]}</h2><span class="muted">${num(idx + 1)} / 08</span></div>${main()}
+ <div class="line bottomline">${idx ? link('lesson/' + n + '/' + phases[idx - 1], ic('back', 16) + ' 上一步', 'muted') : link('kana', '五十音图', 'muted')}${btn('advance', (idx === 7 ? '完成测验' : '完成并继续') + ic('arr'), 'primary next')}</div></section></div>`;
+}
+function dialogue(l) {
+  return l.talk
+    .map(
+      ([text, zh], i) =>
+        `<div class="talk"><span>${i % 2 ? 'B' : 'A'}</span><div><b lang="ja">${text}</b>${phonetic(text)}<details><summary>查看译文</summary>${zh}</details></div>${sound(text)}</div>`,
+    )
+    .join('');
+}
+function speakAll(el, i = 0) {
+  if (i === 0 && el.classList.contains('voicing')) {
+    silence();
+    return;
+  }
+  if (!lessonNow?.talk[i]) return;
+  play(lessonNow.talk[i][0], el, () => {
+    if (el.isConnected) speakAll(el, i + 1);
+  });
+}
+function speaking(l) {
+  return `<p>逐句听示范，跟读后录下自己的声音。对照原音，留意长音、停顿和句尾语调。</p>
+ ${l.talk.map(([x, z], i) => `<div class="sample"><div><b lang="ja">${x}</b>${phonetic(x)}<p>${z}</p></div>${sound(x)}${btn('rec:' + i, ic('mic', 18), 'rec', '录音跟读')}</div><div id="take${i}" class="take"></div>`).join('')}
+ <p class="muted">每次最多录制 30 秒，录音仅在本页回放，离开即清除。没有麦克风时可直接朗读。</p>
+ <label class="confirm"><input type="checkbox" id="spoken"> 我已开口跟读，并对照示范检查了发音</label>`;
+}
+let recorder = null,
+  recUrls = [],
+  micEpoch = 0;
+function stopRec() {
+  micEpoch++;
+  if (recorder) {
+    if (recorder.state !== 'inactive') recorder.stop();
+    recorder.stream.getTracks().forEach((t) => t.stop());
+    recorder = null;
+  }
+  recUrls.forEach((u) => URL.revokeObjectURL(u));
+  recUrls = [];
+}
+async function record(i, b) {
+  if (recorder) {
+    if (recorder.state === 'recording') recorder.stop();
+    return;
+  }
+  silence();
+  const token = ++micEpoch,
+    take = $('#take' + i);
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    take.textContent = '当前浏览器不支持录音，请用 HTTPS 或本机浏览器打开，也可直接跟读。';
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (token !== micEpoch) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    const r = (recorder = new MediaRecorder(stream)),
+      chunks = [];
+    r.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data);
+    };
+    r.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      if (token !== micEpoch) return;
+      recorder = null;
+      b.classList.remove('red');
+      b.innerHTML = ic('mic', 18);
+      const url = URL.createObjectURL(new Blob(chunks, { type: r.mimeType }));
+      recUrls.push(url);
+      take.innerHTML = '<audio controls aria-label="回听录音" src="' + url + '"></audio>';
+    };
+    r.start();
+    b.classList.add('red');
+    b.innerHTML = ic('pause', 16, true);
+    take.textContent = '录音中… 再点一次停止';
+    setTimeout(() => {
+      if (r.state === 'recording') r.stop();
+    }, 30000);
+  } catch {
+    recorder = null;
+    stream?.getTracks().forEach((t) => t.stop());
+    take.textContent = '没有取得麦克风权限。可在浏览器允许录音后重试，或直接开口跟读。';
+  }
+}
+function writing(l) {
+  const [prompt, answer, task, model] = l.write;
+  tiles = shuffled(answer.split('/'));
+  placed = [];
+  return `<h3>01　组句</h3><p>${prompt} 点击词块排列，再点上方词块可撤回。</p><div id="build"></div><div id="bank"></div>
+ <div class="line">${btn('clearTiles', '重新排列', 'muted')}${btn('checkTiles', '检查答案', 'light')}</div><div id="tileFeedback" role="status"></div>
+ <h3>02　动笔写一写</h3><p>${task}</p><textarea maxlength="1500" id="note" aria-label="日语短文" placeholder="用日语写在这里，内容自动保存在本机…">${esc(db.notes[l.id] || '')}</textarea>
+ <details><summary>对照参考表达</summary><div class="sample"><b lang="ja">${model}</b>${sound(model)}</div></details>
+ ${pad(l.words[0][0])}<label class="confirm"><input type="checkbox" id="written"> 我已写下句子，并对照范例自查</label>`;
+}
+const pad = (t) =>
+  `<details class="pad"><summary>打开手写练习板</summary><p>用手指或鼠标描写，参考字可修改。笔迹在本页临时保留。</p><div><input maxlength="2" aria-label="参考字" id="copyChar" value="${esc([...t][0])}">${btn('wipe', '清除笔迹', 'light small')}</div><div class="square"><span id="ghost">${esc([...t][0])}</span><canvas width="640" height="640" aria-label="手写板"></canvas></div></details>`;
+function initPad() {
+  const canvas = $('canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.lineWidth = 12;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.strokeStyle = '#273d44';
+  function point(e) {
+    const r = canvas.getBoundingClientRect();
+    return [((e.clientX - r.left) * 640) / r.width, ((e.clientY - r.top) * 640) / r.height];
+  }
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    ctx.beginPath();
+    ctx.moveTo(...point(e));
+  };
+  canvas.onpointermove = (e) => {
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      ctx.lineTo(...point(e));
+      ctx.stroke();
+    }
+  };
+  $('#copyChar').oninput = (e) => {
+    $('#ghost').textContent = [...e.target.value][0] || '';
+    ctx.clearRect(0, 0, 640, 640);
+  };
+}
+function updateTiles() {
+  const tile = (i, rm) => btn((rm ? 'undo:' : 'put:') + i, tiles[i], 'tile');
+  $('#build').innerHTML = placed.map((i) => tile(i, true)).join('') || '<p>在这里组成日语句子</p>';
+  $('#bank').innerHTML = tiles.map((x, i) => (placed.includes(i) ? '' : tile(i))).join('');
+  $('#tileFeedback').innerHTML = '';
+  pass = false;
+}
+function checkTiles() {
+  const ans = lessonNow.write[1].replaceAll('/', ''),
+    entered = placed.map((i) => tiles[i]).join('');
+  pass = ans === entered;
+  $('#tileFeedback').innerHTML = pass
+    ? '<div class="correct feedback">组句正确！' + sound(ans) + '</div>'
+    : '<div class="wrong feedback">再检查一下语序和标点。<details><summary>查看参考语序</summary>' +
+      ans +
+      '</details></div>';
+}
+function question(code) {
+  const [n, kind] = code.split('-'),
+    l = lessons[n - 1];
+  if (kind === 'quiz') return { code, kind, title: '语法选择', values: l.test };
+  if (kind === 'read' || kind === 'listen')
+    return {
+      code,
+      kind,
+      title: kind === 'listen' ? '听音选择' : '阅读短文',
+      context: l[kind][0],
+      values: l[kind].slice(1),
+    };
+  const i = Number(kind.slice(1)) % l.words.length,
+    [word, read, meaning] = l.words[i];
+  const other = shuffled(l.words.filter((x) => x[0] !== word))
+    .slice(0, 2)
+    .map((w) => w[2]);
+  return {
+    code,
+    kind,
+    title: '词义辨析',
+    values: [word + ' 的意思是？', meaning, ...other, word + '（' + read + '）表示“' + meaning + '”。'],
+  };
+}
+function showQ(q, info = '') {
+  const [prompt, ans, x, y] = q.values,
+    opts = shuffled([ans, x, y]);
+  choice = { q, opts, picked: false };
+  const context =
+    q.kind === 'listen'
+      ? `<div class="listen">${btn('listen', ic('play', 21, true) + ' 播放录音', 'primary')} ${btn('slow', ic('sound', 17) + ' 慢速', 'light')}<details><summary>显示听力原文</summary><p lang="ja">${q.context}</p></details></div>`
+      : q.kind === 'read'
+        ? `<div class="passage" lang="ja">${q.context}${sound(q.context)}${phonetic(q.context)}</div>`
+        : '';
+  $('#question').innerHTML =
+    `${info}${context}<h3>${esc(prompt)}</h3><div class="options">${opts.map((v, i) => btn('answer:' + i, '<b>' + 'ABCD'[i] + '</b>' + esc(v), 'option')).join('')}</div><div aria-live="polite" id="feedback"></div>`;
+}
+function answer(i) {
+  if (choice.picked) return;
+  choice.picked = true;
+  const { q, opts } = choice,
+    correct = opts[i] === q.values[1];
+  $$('.option').forEach((b, j) => {
+    b.disabled = true;
+    if (opts[j] === q.values[1]) b.classList.add('correct');
+    else if (i === j) b.classList.add('wrong');
+  });
+  if (q.code) {
+    if (!correct && !db.errors.includes(q.code)) db.errors.push(q.code);
+    if (correct) db.errors = db.errors.filter((x) => x !== q.code);
+    save();
+  }
+  if (exam && correct) exam.score++;
+  pass = !!exam || correct;
+  $('#feedback').innerHTML =
+    `<div class="feedback ${correct ? 'correct' : 'wrong'}"><strong>${correct ? '回答正确！' : '正确答案是 ' + esc(q.values[1])}</strong><p>${esc(q.values.at(-1))}</p>${!correct && q.code ? '<small>已收进复习本，答对后自动移出。</small>' : ''}</div>` +
+    (exam
+      ? btn(
+          'nextQ',
+          exam.index === exam.qs.length - 1 ? '查看结果' : '下一题 ' + ic('arr'),
+          'primary afterQ',
+        )
+      : !correct
+        ? btn('retry', '重新作答', 'light afterQ')
+        : '');
+}
+function buildExam(type) {
+  let qs = [],
+    title = '';
+  if (type.startsWith('v')) {
+    const n = Number(type.slice(1));
+    qs = Array.from({ length: 12 }, (_, i) => question(n + '-w' + i));
+    title = '第 ' + n + ' 课 · 核心词汇';
+  } else if (type === 'errors') {
+    qs = db.errors.map(question);
+    title = '错题重练';
+  } else if (type === 'kana') {
+    const sounds = soundGroups[kanaset].chars.filter((c) => c[0] !== '　');
+    qs = shuffled(sounds)
+      .slice(0, 10)
+      .map(([h, k, r]) => ({
+        title: '假名辨音',
+        kind: 'listen',
+        context: h,
+        values: [
+          '选出听到的假名',
+          kata ? k : h,
+          ...shuffled(sounds.filter((c) => c[2] !== r && c[2].replace('di', 'ji') !== r))
+            .slice(0, 2)
+            .map((c) => c[+kata]),
+          h + ' / ' + k + '　' + r,
+        ],
+      }));
+    title = '假名辨音';
+  } else {
+    const u = Number(type);
+    title = u ? '第 ' + u + ' 单元测验' : '初级上册综合测验';
+    const pool = u ? unitLessons(u - 1) : lessons;
+    const kinds = ['quiz', 'listen', 'read', 'w'];
+    for (let j = 0; j < (u ? 8 : 24); j++) {
+      const l = pool[j % pool.length],
+        kind = kinds[(j + Math.floor(j / 4)) % 4];
+      qs.push(question(l.id + '-' + (kind === 'w' ? 'w' + Math.floor(Math.random() * 12) : kind)));
+    }
+  }
+  exam = { qs: shuffled(qs), title, type, index: 0, score: 0 };
+  return `<div class="single">${head(title, '每题作答后显示解析，错题可在复习本里重新练习。', link(type === 'errors' ? 'review' : type === 'kana' ? 'kana' : type.startsWith('v') ? 'lesson/' + type.slice(1) + '/words' : 'practice', '退出测验', 'light'))}<div class="box sheet" id="question"></div></div>`;
+}
+function nextQuestion() {
+  const { qs, index, score, type } = exam;
+  if (index >= qs.length) {
+    const percent = qs.length ? Math.round((score / qs.length) * 100) : 0;
+    if (qs.length) {
+      if (/^\d+$/.test(type)) db.exams[type] = Math.max(percent, db.exams[type] || 0);
+      activity('exam-' + type);
+    }
+    $('#question').innerHTML =
+      `<div class="result"><h1>${qs.length ? percent + '%' : '没有待复习的错题'}</h1><p>答对 ${score} / ${qs.length} 题</p>${type === 'kana' ? link('kana', '返回五十音图', 'light') : type.startsWith('v') ? link('lesson/' + type.slice(1) + '/words', '回到课件', 'light') : link('review', '查看复习本', 'light')} ${qs.length ? btn('again', '再练一次', 'primary') : ''}</div>`;
+    return;
+  }
+  const q = qs[index];
+  showQ(
+    q,
+    `<div class="line"><b>${q.title}</b><span>${index + 1} / ${qs.length}</span></div>${bar((index / qs.length) * 100)}`,
+  );
+}
+function advance() {
+  let l = lessonNow,
+    n = l.id,
+    p = partNow,
+    index = phases.indexOf(p);
+  if (p === 'speak' && !$('#spoken').checked) return toast('请先完成跟读，再勾选自查。');
+  if (p === 'write' && (!pass || !$('#written').checked))
+    return toast('请先完成组句并检查答案，再勾选写作自查。');
+  if (['listen', 'read', 'quiz'].includes(p) && !pass)
+    return toast(choice?.picked ? '先看解析，再点“重新作答”答对本题。' : '请先选择一个答案。');
+  mark(n, p);
+  if (index !== 7) return go('lesson/' + n + '/' + phases[index + 1]);
+  const done = completed(n);
+  modal(
+    done ? '第 ' + n + ' 课已完成' : '随堂测验已完成',
+    `<p>${done ? '听说读写与课件都已完成。可以继续学习，或到复习本巩固。' : '本课已完成 ' + finished(n).length + ' / 8 项，可以继续补齐其他环节。'}</p><div class="actions">${link('review', '复习本', 'light')}${link(done ? (n % 4 ? 'lesson/' + (n + 1) + '/words' : 'exam/' + n / 4) : 'lesson/' + n + '/' + nextPart(n), done ? (n % 4 ? '下一课' : '单元测验') : '继续本课', 'primary')}</div>`,
+  );
+}
+function kana() {
+  const { chars } = soundGroups[kanaset];
+  return `<div class="single">${head('五十音图', '每个假名通常占一拍。点按听音，跟读后再试着默写。', link('exam/kana', '听音辨假名 ' + ic('arr'), 'primary'))}
+ <div class="box sheet"><div class="line wrapline"><div class="tabs">${soundGroups.map(({ name }, i) => btn('set:' + i, name, kanaset === i ? 'selected' : '')).join('')}</div>${btn('script', kata ? '切换平假名' : '切换片假名', 'light small')}</div>
+ <p>${['先按行练习，左到右是 a、i、u、e、o。平假名常写助词和词尾，片假名常写外来语。を 作助词读 o。', '右上角的两点表示浊音，小圆圈表示半浊音。じ 与 ぢ、ず 与 づ 的现代标准发音相同。', '小写的 ゃ、ゅ、ょ 跟在い段假名后，合成一个音拍。每行从左到右对应 ya、yu、yo。'][kanaset]}</p><div class="kanaGrid ${kanaset === 2 ? 'three' : ''}">${chars.map(([h, k, r]) => (h === '　' ? '<span></span>' : `<button lang="ja" data-say="${h}"><b>${kata ? k : h}</b><small>${r}</small></button>`)).join('')}</div>
+ ${pad(chars[0][+kata])}${kanaHelp()}<h2>听清一拍的差别</h2>${basics.map(([t, d, a, b, m]) => `<article><h3>${t}</h3><p>${d}</p><b lang="ja">${a}</b> ${sound(a)}　<b lang="ja">${b}</b> ${sound(b)}　${m}</article>`).join('')}
+ ${link('lesson/1/words', '开始第一课 ' + ic('arr'), 'primary')}</div></div>`;
+}
+const reviewWords = () => words.filter((w) => db.stars.includes(w.key));
+const due = () => reviewWords().filter((w) => !db.cards[w.key] || db.cards[w.key].due <= day());
+function review(tab) {
+  const items = reviewWords(),
+    notes = lessons.filter((l) => db.notes[l.id]?.trim());
+  const opts = [
+    ['words', '收藏词汇', items.length],
+    ['errors', '错题', db.errors.length],
+    ['notes', '写作记录', notes.length],
+  ];
+  const arr = tab === 'notes' ? notes : tab === 'errors' ? db.errors : items;
+  return (
+    head(
+      '复习本',
+      '收藏的词会按记忆情况安排复习。选择“还不熟”可在本轮再练。',
+      items.length
+        ? link('cards', due().length ? '复习到期词 · ' + due().length : '重温全部词汇', 'primary')
+        : '',
+    ) +
+    `<div class="tabs space">${opts.map(([k, t, n]) => link('review/' + k, t + ' ' + n, (tab || 'words') === k ? 'selected' : '')).join('')}</div>
+ <div class="box sheet">${
+   !arr.length
+     ? `<div class="result"><h3>${tab === 'errors' ? '目前没有错题' : tab === 'notes' ? '还没有写作记录' : '还没有收藏词汇'}</h3><p>${tab === 'errors' ? '听力、阅读和测验中的错题会自动出现在这里。' : tab === 'notes' ? '在写作练习中输入的短文会自动保存在这里。' : '在课程的核心词汇旁点亮星号，即可建立自己的词卡。'}</p>${link('lesson/' + db.current + '/' + (tab === 'notes' ? 'write' : tab === 'errors' ? 'quiz' : 'words'), '前往当前课程 ' + ic('arr'), 'primary')}</div>`
+     : tab === 'notes'
+       ? notes
+           .map(
+             (l) =>
+               `<article>${link('lesson/' + l.id + '/write', '第 ' + l.id + ' 课 · ' + l.title + ' ' + ic('pen', 16))}<p class="pre">${esc(db.notes[l.id])}</p></article>`,
+           )
+           .join('')
+       : tab === 'errors'
+         ? link('exam/errors', '错题重练 ' + ic('arr'), 'primary') +
+           db.errors
+             .map((c) => {
+               const q = question(c);
+               return `<article><p>第 ${Number(c.split('-')[0])} 课 · ${q.title}</p><b>${q.values[0]}</b><details><summary>查看答案</summary>${q.values[1]}　${q.values.at(-1)}</details></article>`;
+             })
+             .join('')
+         : '<div class="wordlist">' + items.map(wordRow).join('') + '</div>'
+ }</div>`
+  );
+}
+function cards() {
+  if (!cardRun) cardRun = shuffled(due().length ? due() : reviewWords());
+  const item = cardRun[0];
+  return `<div class="single">${head('词卡复习', '先回忆读音与意思，再翻开答案。', link('review', '退出复习', 'light'))}
+ <div class="box result flash">${
+   item
+     ? `<p>第 ${item.id} 课 · 本轮剩余 ${cardRun.length} 个</p><h1 lang="ja">${item.w}</h1>${sound(item.w)}
+ <div id="flip">${btn('reveal', '翻开答案', 'primary')}</div><div id="answerCard" hidden><h2 lang="ja">${item.r}</h2><p>${item.z}</p>${btn('known:0', '还不熟', 'light')} ${btn('known:1', '记住了', 'primary')}</div>`
+     : '<h2>本轮复习完成</h2>' + link('review', '返回复习本', 'primary')
+ }</div></div>`;
+}
+function known(ok) {
+  let w = cardRun.shift(),
+    c = db.cards[w.key] || { level: 0 };
+  c.level = ok ? Math.min(c.level + 1, 5) : 0;
+  c.due = day([0, 1, 3, 7, 14, 30][c.level]);
+  db.cards[w.key] = c;
+  if (!ok) cardRun.push(w);
+  else activity('card-' + w.key);
+  save();
+  render();
+}
+function about() {
+  const path = [
+    ['N5', '初级上册', '假名与日常寒暄，能听懂简短问答、读懂通知、写简单留言。', '首版已开放'],
+    ['N4', '初级下册', '复合句、授受与敬语入门，练习预约、问路和经历叙述。'],
+    ['N3', '中级上册', '从会话进入段落。提取事件关系，完成生活场景复述。'],
+    ['N2', '中级下册', '阅读说明文与新闻，区分语体，写正式邮件并做简短陈述。'],
+    ['N1', '高级上下册', '精听访谈与讲座，分析论证和隐含态度，完成摘要、多轮讨论和限时模考。'],
+  ];
+  return `<div class="single">${head('从五十音到 N1', '按阶段组织学习目标。当前内容覆盖初级上册的核心课序，后续阶段为课程规划。')}
+ <div class="box sheet">${path.map(([n, b, z, t]) => `<article><h3><em>${n}</em>　${b} <small>${t || '规划中'}</small></h3><p>${z}</p>${t ? link('catalog', '进入课程 ' + ic('arr'), 'primary small') : ''}</article>`).join('')}
+ <h3>课程说明</h3><p>参照《新版中日交流标准日本语》第二版初级上册的知识点顺序，独立编写示例、对话和题目。每课 12 个核心词条与 12 个补充词条，未收录整本教材。建议先学课件，再做四项练习，最后自测。分数仅反映本站练习表现。</p>
+ <p>音频使用 Open JTalk 与 HTS Voice “Mei” 合成，适合反复听辨，语调可能与真人不同。录音和写作采用自主对照，不自动判分。进度保存在当前浏览器，可从头像菜单导出。</p>
+ <a class="muted" href="https://github.com/oumaekumi/jphub">GitHub · oumaekumi/jphub ${ic('right')}</a></div></div>`;
+}
+function search() {
+  modal(
+    '搜索课程和词汇',
+    '<input id="query" type="search" autocomplete="off" placeholder="输入中文、日语、假名或课号" aria-label="搜索"><div id="hits"></div>',
+  );
+  const input = $('#query');
+  input.focus();
+  input.oninput = () => {
+    const q = input.value.trim().toLowerCase(),
+      match = (s) => s.toLowerCase().includes(q);
+    const ls = lessons.filter(
+      (l) => Number(q) === l.id || match([l.title, l.goal, l.jp, ...l.grammar.flat()].join(' ')),
+    );
+    const ws = words.filter((w) => match(w.w + w.r + w.z));
+    $('#hits').innerHTML = q
+      ? ls
+          .map((l) =>
+            link(
+              'lesson/' + l.id + '/' + (l.grammar.flat().some(match) ? 'grammar' : 'words'),
+              '第 ' + l.id + ' 课 · ' + l.title + ic('right'),
+              'hitRow',
+            ),
+          )
+          .join('') +
+          ws
+            .map((w) =>
+              link(
+                'lesson/' + w.id + '/words',
+                esc(w.w + '　' + w.r + ' · ' + w.z) + '<small>第 ' + w.id + ' 课</small>',
+                'hitRow',
+              ),
+            )
+            .join('') || '<p>未找到匹配内容，试试更短的关键词。</p>'
+      : '<p>快速访问</p>' +
+        link('kana', '五十音图' + ic('right'), 'hitRow') +
+        link('catalog', '全部 24 课' + ic('right'), 'hitRow') +
+        link('review', '复习本' + ic('right'), 'hitRow');
+  };
+  input.oninput();
+}
+function profile() {
+  modal(
+    '我的学习',
+    `<p>连续学习 ${streak()} 天，已经完成 ${doneCount()} 课。本周记录如下。</p><div class="week">${week()}</div>
+ <label class="line">每日目标<select id="goal">${[1, 3, 5, 8].map((x) => `<option value="${x}" ${db.goal === x ? 'selected' : ''}>${x} 项</option>`).join('')}</select></label>
+ <label class="line">朗读语速<select id="rate">${[0.7, 0.85, 1, 1.15].map((x) => `<option value="${x}" ${db.speed === x ? 'selected' : ''}>${x}×</option>`).join('')}</select></label>
+ <p>完成一个课内环节、一次测验或记住一张词卡各计一项。每天同一项只计一次。</p><h3>进度备份</h3><p>学习记录仅保存在此浏览器。切换设备或网址前，请导出备份。导入后将替换当前记录。</p>
+ <div class="actions">${btn('export', '导出记录', 'light')}${btn('import', '导入记录', 'light')}</div><input hidden id="load" type="file" accept=".json"> `,
+  );
+  $('#goal').onchange = (e) => {
+    db.goal = Number(e.target.value);
+    save();
+    if (location.hash === '#home' || !location.hash) $('#app').innerHTML = home();
+  };
+  $('#rate').onchange = (e) => {
+    db.speed = Number(e.target.value);
+    save();
+    const b = $('[data-a="speed"]');
+    if (b) b.innerHTML = ic('sound') + ' ' + db.speed + '×';
+  };
+  $('#load').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      if (f.size > 3e6) throw Error();
+      const data = validate(JSON.parse(await f.text()));
+      if (confirm('以备份中的 ' + data.current + ' 课进度替换当前本机记录？')) {
+        db = data;
+        save();
+        $('#dialog').close();
+        go('home');
+        toast('已导入学习记录');
+      }
+    } catch {
+      toast('无法读取，请使用 JPHub 导出的有效备份。');
+    }
+    e.target.value = '';
+  };
+}
+function go(route) {
+  if (location.hash === '#' + route) render();
+  else location.hash = route;
+}
+function render() {
+  silence();
+  stopRec();
+  $('#dialog').close();
+  lessonNow = null;
+  partNow = null;
+  choice = null;
+  exam = null;
+  pass = false;
+  let [page, a, b] = (location.hash.slice(1) || 'home').split('/');
+  if (page !== 'cards') cardRun = null;
+  if (page !== 'home') unitShown = -1;
+  let view;
+  if (page === 'lesson' && lessons[Number(a) - 1] && phases.includes(b))
+    view = lessonPage(lessons[Number(a) - 1], b);
+  else if (page === 'catalog') view = catalog();
+  else if (page === 'practice') view = practice(a);
+  else if (page === 'review') view = review(a);
+  else if (page === 'cards') view = cards();
+  else if (page === 'kana') view = kana();
+  else if (page === 'about') view = about();
+  else if (page === 'exam' && /^(errors|kana|v(?:[1-9]|1\d|2[0-4])|[0-6])$/.test(a)) view = buildExam(a);
+  else {
+    page = 'home';
+    view = home();
+  }
+  header(page);
+  $('#app').innerHTML = (persist ? '' : '<p>当前浏览器未启用本地存储，请及时导出记录。</p>') + view;
+  if (exam) nextQuestion();
+  if (lessonNow && ['read', 'listen', 'quiz'].includes(partNow))
+    showQ(question(lessonNow.id + '-' + partNow));
+  if (partNow === 'write') {
+    updateTiles();
+    $('#note').oninput = (e) => {
+      db.notes[lessonNow.id] = e.target.value;
+      save();
+    };
+  }
+  initPad();
+  document.title = ($('#app h1')?.textContent || '日语自习室') + ' · JPHub';
+  window.scrollTo(0, 0);
+  $('#app').focus({ preventScroll: true });
+  $('.phases .selected')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  window.scrollTo(0, 0);
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button,a');
+  if (!el) return;
+  if (el.tagName === 'A') {
+    if (el.hash && el.hash === location.hash) {
+      e.preventDefault();
+      render();
+    }
+    return;
+  }
+  if (el.dataset.say) {
+    play(el.dataset.say, el);
+    return;
+  }
+  const [a, v] = (el.dataset.a || '').split(':'),
+    i = Number(v);
+  switch (a) {
+    case 'profile':
+    case 'speed':
+      profile();
+      break;
+    case 'search':
+      search();
+      break;
+    case 'close':
+      $('#dialog').close();
+      break;
+    case 'unit':
+      unitShown = i;
+      $('#app').innerHTML = home();
+      break;
+    case 'star':
+      db.stars = db.stars.includes(v) ? db.stars.filter((x) => x !== v) : [...db.stars, v];
+      save();
+      if (location.hash.startsWith('#review')) render();
+      else {
+        el.outerHTML = star(v);
+        toast(db.stars.includes(v) ? '已加入复习本' : '已取消收藏');
+      }
+      break;
+    case 'advance':
+      advance();
+      break;
+    case 'allTalk':
+      speakAll(el);
+      break;
+    case 'rec':
+      record(i, el);
+      break;
+    case 'put':
+      placed.push(i);
+      updateTiles();
+      break;
+    case 'undo':
+      placed = placed.filter((x) => x !== i);
+      updateTiles();
+      break;
+    case 'clearTiles':
+      placed = [];
+      updateTiles();
+      break;
+    case 'checkTiles':
+      checkTiles();
+      break;
+    case 'wipe':
+      $('canvas').getContext('2d').clearRect(0, 0, 640, 640);
+      break;
+    case 'slow':
+    case 'listen':
+      play(choice.q.context, el, null, a === 'slow' ? 0.7 : db.speed);
+      break;
+    case 'answer':
+      answer(i);
+      break;
+    case 'retry':
+      pass = false;
+      showQ(choice.q);
+      break;
+    case 'nextQ':
+      silence();
+      exam.index++;
+      nextQuestion();
+      window.scrollTo(0, 0);
+      break;
+    case 'again':
+      render();
+      break;
+    case 'set':
+      kanaset = i;
+      render();
+      break;
+    case 'script':
+      kata = !kata;
+      render();
+      break;
+    case 'reveal':
+      $('#flip').hidden = true;
+      $('#answerCard').hidden = false;
+      break;
+    case 'known':
+      known(i);
+      break;
+    case 'import':
+      $('#load').click();
+      break;
+    case 'export': {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' }));
+      a.download = 'JPHub-' + day() + '.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      break;
+    }
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (
+    (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key === 'k')) &&
+    !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) &&
+    !$('#dialog').open
+  ) {
+    e.preventDefault();
+    search();
+  }
+});
+window.addEventListener('hashchange', render);
+window.addEventListener('pagehide', () => {
+  silence();
+  stopRec();
+});
+render();

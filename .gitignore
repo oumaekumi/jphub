@@ -1,0 +1,7 @@
+.work/
+node_modules/
+*.log
+*.zip
+.DS_Store
+Thumbs.db
+assets/coast.png
