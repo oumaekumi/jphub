@@ -294,6 +294,12 @@ test('JPHub browser checks', async (t) => {
     await page.evaluate(()=>{ window.testTrack = recorder.stream.getAudioTracks()[0] });
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>window.testTrack.readyState==='ended');
+    await click('[data-a="prep:book-2"]');
+    await click('.chapterTest summary');
+    assert.equal(await page.locator('#earForm fieldset').count(),2);
+    await page.evaluate(()=>document.querySelectorAll('#earForm input[value="0"]').forEach(el=>el.click()));
+    await click('[data-a="prep:checkEar"]');
+    assert.equal(await page.locator('#earForm .yes').count(),2);
     await page.goto(base+'#jlpt/N1/r');
     await click('.textList button');
     await page.evaluate(()=>document.querySelectorAll('#readForm input[value="0"]').forEach(el=>el.click()));

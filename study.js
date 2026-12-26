@@ -191,7 +191,7 @@ const Study = (() => {
  function nativeList(){
   return `<div class="studyHead"><h2>真人原声 · N${level}</h2><p>听写 25 段${level===1?'文学节选':'生活口语'}。先听原速，再核对文本。听写只比较文字，标点与空格不计，假名与汉字写法会影响结果。</p></div>
   <div class="clipSet">${prepNative.clips.map((r,i)=>r[0]===level?show('clip-'+i,'<b>'+num(i%25+1)+'</b> '+(finishedItem(prefix('a',i))?ic('check',14):ic('play',13,true)),'clipButton'+(finishedItem(prefix('a',i))?' seen':''),'听写第 '+(i%25+1)+' 段'):'').join('')}</div>
-  <div class="studyHead"><h2>文学连听 · N2–N1</h2><p>LibriVox 真人原速朗读。可点句重听，自动对齐的分句位置和转写可能有偏差。</p></div>
+  <div class="studyHead"><h2>文学连听 · N2–N1</h2><p>LibriVox 真人原速朗读。每段有两道片段听解题，可点句重听。自动对齐的分句位置和转写可能有偏差。</p></div>
   <div class="deckGrid">${prepNative.books.map(([name,,goal,t],i)=>show('book-'+i,'<div class="prepIcon">'+ic('sound',22)+'</div><div><b lang="ja">'+esc(name)+'</b><p>'+esc(goal)+'</p></div><span>约 '+Math.round(t.at(-1)[1]/60)+' 分钟 '+ic('right',14)+'</span>','box deckRow')).join('')}</div>`;
  }
  function openClip(i){
@@ -225,17 +225,58 @@ const Study = (() => {
   $('#dictResult').textContent=dist.at(-1)?'与参考写法相差约 '+dist.at(-1)+' 处。请检查同音异字、助词和长音。':'听写与参考文字一致。';
   $('#transcript').hidden=false;
  }
+ const closeListening=[
+  [40.55,78,[
+   ['鳥が仲間より立派な住まいを欲しがったのはなぜか。','仲間から尊敬され、それにふさわしい暮らしをすべきだと思ったから','仲間に王様として住まいを選ぶように頼まれたから','今の住まいでは食べ物を探しにくくなったから','40 秒起列举力量与智慧，随后是「尊敬されている」「王様然と」。这是鸟自己的判断。'],
+   ['計画を実行しようとして、何に困ったのか。','どの山が一番高いか分からなかった。','目当ての岩屋がふさがっていた。','自分が住む山の名前が分からなかった。','1 分 08 秒后的「見当がつきませんでした」表示毫无线索。']
+  ]],
+  [19.26,66.6,[
+   ['最初に来た若い男たちの服装はどうだったか。','一人だけ洋装で、他はふだんの和服だった。','みな新年のために和服を新調していた。','一人だけが和服で、他は洋装だった。','29 秒处的「一人がフロック」和「あとのものは皆和服」形成对照。'],
+   ['男たちが順に「やあ」と言った時、語り手はどうしたか。','最後に自分も同じ言葉を口にした。','白いハンケチで顔をふいた。','一人だけ何も言わずにいた。','51 秒处的「自分も一番あとで」指叙述者。拿手帕的是穿礼服的客人。']
+  ]],
+  [31.21,62.9,[
+   ['語り手が本名を書かない最大の理由は何か。','いつもの呼び方のほうがしっくりくるから','相手の名を忘れてしまったから','世間の反応を何よりも恐れているから','40 秒处「というよりも」弱化前项，重点在后面的「自然だから」。'],
+   ['頭文字を使うことをどう感じているか。','相手との間に不自然な隔たりができるように思う。','先生に対して敬意を表せると思う。','読者が相手を思い出しやすくなると思う。','58 秒处的「よそよそしい」表示见外、疏远。']
+  ]],
+  [26.69,68.55,[
+   ['学校の二階から飛び降りた直接のきっかけは何か。','同級生にそんなことはできないとからかわれたこと','父に勇気を見せろと言われたこと','新しくできた校舎の高さを調べたかったこと','41 秒后还原同学的话。「出来まい」「弱虫」都是激将。'],
+   ['父の言葉に対する返事から、主人公のどんな性格がうかがえるか。','負けず嫌いで、むやみな行動にもひるまない。','人の忠告をすぐ受け入れて行動を改める。','自分の失敗を人のせいにしがちだ。','约 1 分 02 秒，他说下次会跳给父亲看而且不伤腰，显出不服输的一面。']
+  ]]
+ ];
+ function chapterTest(i){
+  const [start,end,qs]=closeListening[i];
+  return `<details class="chapterTest"><summary>片段听解 · ${stamp(Math.floor(start))} – ${stamp(Math.floor(end))} · 两题</summary>
+   <p>先听片段再答题。播放时暂时隐藏字幕，原声会在片段末自动暂停。</p>
+   <div class="actions">${show('excerpt','播放原声片段','primary small')}${show('captions','显示字幕','light small')}</div>
+   <form id="earForm">${qs.map(([q,...items],k)=>'<fieldset><legend lang="ja">'+(k+1)+'. '+esc(q)+'</legend>'+shuffled([0,1,2]).map(n=>'<label lang="ja"><input type="radio" name="e'+k+'" value="'+n+'">'+esc(items[n])+'</label>').join('')+'<p id="ear'+k+'" hidden></p></fieldset>').join('')}
+   ${show('checkEar','查看解析','light small')}</form></details>`;
+ }
+ function checkEar(){
+  const data=new FormData($('#earForm')),qs=closeListening[key][2];
+  if(qs.some((_,j)=>!data.has('e'+j)))return toast('请先完成两道题');
+  qs.forEach((r,j)=>{
+    const ok=data.get('e'+j)==='0',p=$('#ear'+j);
+    p.className=ok?'yes':'no';p.hidden=false;
+    p.textContent=(ok?'答对了。':'正确答案为「'+r[1]+'」。')+r[4];
+  });
+  $('.transLines').hidden=false;
+  practiced('a');saved();
+ }
  function longAudio(i){
   key=i;
   const [name,source,tip,lines]=prepNative.books[i];
   $('#workspace').innerHTML=`<div class="studyHead">${show('back','← 返回精听','muted')}<h2 lang="ja">${esc(name)}</h2><p>${esc(tip)}</p></div>
   <div class="box sheet"><audio controls preload="metadata" id="chapter" src="assets/prep/native/book${i}.mp3"></audio>
   <div class="actions">${show('tempo','切换慢速')}${show('loop','单句循环 · 关')}${show('track','跟随字幕 · 关')}</div>
+  ${chapterTest(i)}
   <div class="transLines">${lines.map(([s,,t],j)=>show('seek-'+j,'<small>'+num(Math.floor(s/60))+':'+num(Math.floor(s%60))+'</small><span lang="ja">'+esc(t)+'</span>','hitRow')).join('')}</div>
   <p class="refLine">ekzemplaro 朗读 · <a href="${esc(source)}" target="_blank" rel="noopener noreferrer">LibriVox 原作</a> · Kokoro 时间对齐</p></div>`;
   const el=$('#chapter'),list=$$('.transLines button');
   let last=-1;
   el.ontimeupdate=()=>{
+    if(el.dataset.until&&el.currentTime>=Number(el.dataset.until)){
+     delete el.dataset.until;el.pause();$('.transLines').hidden=false;
+    }
     const clicked=el.dataset.target!==undefined;
     if(clicked)delete el.dataset.target;
     if(!clicked&&el.dataset.loop==='1'&&last>=0&&el.currentTime>=lines[last][1]&&el.currentTime<lines[last][1]+.8){
@@ -304,11 +345,12 @@ const Study = (() => {
  function mockIntro(){
   const {qs,parts}=paper();
   const report=state().scores[level];
+  const nativeCount=qs.filter(q=>q.group===3&&q.native>=0).length;
   return `<div class="studyHead"><h2>N${level} 限时模拟卷</h2><p>共 ${qs.length} 题 · ${parts.reduce((a,b)=>a+b.min,0)} 分钟 · 采用分段限时，题量为本站设定。</p></div>
   <div class="box sheet"><div class="paperParts">${parts.map(({name,min,start,end},i)=>`<div><small>第 ${i+1} 部分</small><h3 lang="ja">${name}</h3><p>${end-start} 题 · ${min} 分钟</p></div>`).join('')}</div>
   <ul><li>本卷由本站编排，阅读与精读区分开出题，部分听力与听写素材重合。每级固定一卷，重考会见到相同试题。</li>
   <li>开始后按实际时间倒计时。离开或关闭页面不会暂停，答题记录在本机自动保存。每部分提交后不能回到上一部分，休息后手动开始下一部分。</li>
-  <li>听力有真人及合成音频，全程使用日语。每题手动播放一次，即时应答选项只播放声音。各段可提前交卷，听力音轨总时长短于官方考试。</li>
+  <li>听力共 ${qs.filter(q=>q.group===3).length} 题，${nativeCount?nativeCount+' 题使用真人提示音，其余朗读和应答选项为合成音。':'本卷全部使用合成朗读。真人文学朗读和片段听解可在「真人精听」中练习。'}每题手动播放一次，即时应答选项只播放声音。各段可提前交卷，听力音轨总时长短于官方考试。</li>
   <li>最终按题数报告正确率，不预测官方尺度分或合格结果。新成绩替换本级上次成绩。</li></ul>
   <div class="actions">${state().active?url('m','继续 N'+state().active.level+' 模考','primary',state().active.level):show('begin','开始模考 '+ic('arr',16),'primary')}${report?show('report','上次成绩 · '+report.date,'light'):''}</div></div>`;
  }
@@ -360,7 +402,7 @@ const Study = (() => {
   if(!a.deadline)return `<div class="single box sheet"><h1>第 ${a.part} 部分已提交</h1><p>下一部分「${p.name}」共 ${p.end-p.start} 题，${p.min} 分钟。准备好后继续。${q.group===3?'请提前调好耳机音量。':''}</p><div class="actions">${show('nextPart','开始下一部分','primary')}${show('abandon','放弃本卷','muted')}</div></div>`;
   return `<div class="prep paper"><div class="line studyHead"><div><h1>N${level} · ${p.name}</h1><p>第 ${a.part+1} / ${parts.length} 部分　${i-p.start+1} / ${p.end-p.start} 题</p></div><strong id="remaining">--:--</strong></div>
   <div class="paperGrid"><div class="box sheet"><div class="line"><b>${q.style}</b>${show('flag',a.flags.includes(i)?'已标记':'标记回看','muted')}</div>
-  ${q.group===3 ? '<div class="listen">'+(a.heard.includes(i)?'<b>本题已播放</b>':show('hear',ic('sound',18)+' 播放一次','primary'))+'<p id="audioStatus">'+(q.immediate?'听完问题和三个应答，选择最合适的一项。':q.native>=0?'真人原声':'合成朗读')+'</p></div>' : q.text ? '<div class="passage pre" lang="ja">'+esc(q.text)+'</div>':''}
+  ${q.group===3 ? '<div class="listen">'+(a.heard.includes(i)?'<b>本题已播放</b>':show('hear',ic('sound',18)+' 播放一次','primary'))+'<p id="audioStatus">'+(q.immediate?(q.native>=0?'真人提示 · 合成应答':'合成朗读')+'。听完问题和三个应答，选择最合适的一项。':q.native>=0?'真人原声':'合成朗读')+'</p></div>' : q.text ? '<div class="passage pre" lang="ja">'+esc(q.text)+'</div>':''}
   <h3 class="pre" lang="ja">${esc(q.ask)}</h3><div id="mockOptions" lang="ja" class="options">${optsMarkup(q,i,a)}</div>
   <div class="line bottomline">${i>p.start?show('jump-'+(i-1),'上一题','light'):'<span></span>'}${i+1<p.end?show('jump-'+(i+1),'下一题 '+ic('arr',15),'primary'):show('submit','提交本部分','primary')}</div></div>
   <aside class="box paperSide"><div class="line"><b>答题卡</b><span id="filled">${a.answers.slice(p.start,p.end).filter(x=>x!==-1).length} 已答</span></div>
@@ -457,9 +499,20 @@ const Study = (() => {
     else{$('#workspace').innerHTML=nativeList();openClip(key+1)}
     break;
    case 'book':longAudio(i);break;
-   case 'seek':chapter.dataset.target=String(i);chapter.currentTime=prepNative.books[key][3][i][0];chapter.play().catch(()=>toast('音频暂时不可用'));break;
+   case 'excerpt':{
+    const [begin,end]=closeListening[key];
+    chapter.dataset.loop='0';$('[data-a="prep:loop"]').textContent='单句循环 · 关';
+    chapter.dataset.until=String(end);$('.transLines').hidden=true;
+    chapter.currentTime=begin;
+    chapter.play().catch(()=>{$('.transLines').hidden=false;toast('片段暂时无法播放')});
+    break;
+   }
+   case 'captions':$('.transLines').hidden=false;break;
+   case 'checkEar':checkEar();break;
+   case 'seek':delete chapter.dataset.until;chapter.dataset.target=String(i);chapter.currentTime=prepNative.books[key][3][i][0];chapter.play().catch(()=>toast('音频暂时不可用'));break;
    case 'tempo':chapter.playbackRate=chapter.playbackRate===1?.8:1;b.textContent=chapter.playbackRate===1?'切换慢速':'恢复原速';break;
    case 'loop':case 'track':
+    if(act==='loop'){delete chapter.dataset.until;$('.transLines').hidden=false}
     chapter.dataset[act]=chapter.dataset[act]==='1'?'0':'1';
     b.textContent=(act==='loop'?'单句循环':'跟随字幕')+' · '+(chapter.dataset[act]==='1'?'开':'关');
     if(act==='loop'&&chapter.dataset.loop==='1'&&chapter.currentTime<prepNative.books[key][3][0][0])chapter.currentTime=prepNative.books[key][3][0][0];

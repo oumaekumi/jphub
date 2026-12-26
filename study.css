@@ -90,6 +90,9 @@ dialog:has(.studyFace) .actions, #dialog:has(#dictation) .actions, .prep .action
 #chapter,#dictation {display:block;width:100%;margin:10px 0}
 #dictate {min-height:105px;margin:16px 0 0}
 #dictResult {color:var(--mint);margin-top:12px}
+.chapterTest {margin:15px 0;padding:14px 16px;border-radius:12px;background:#f7f6f1}
+.chapterTest summary {cursor:pointer;color:var(--mint);font-weight:600}
+.chapterTest .actions {justify-content:flex-start;margin:12px 0 18px}
 .transLines {position:relative;max-height:45vh;overflow:auto;margin-top:16px;overscroll-behavior:contain}
 .transLines .hitRow {padding:13px;gap:18px;justify-content:flex-start;width:100%;font-size:17px;text-align:left}
 .transLines .hitRow small {font-variant-numeric:tabular-nums;flex:none}
@@ -106,12 +109,12 @@ dialog:has(.studyFace) .actions, #dialog:has(#dictation) .actions, .prep .action
 .passageLong {overflow:auto;max-height:calc(100dvh - 103px);padding:20px 26px}
 .paperSide {position:sticky;top:20px;max-height:calc(100dvh - 44px);overflow:auto;padding:20px 26px}
 .passageLong p {line-height:2.15;font-size:18px;color:#303e44;white-space:pre-line;margin:0 0 16px}
-#readForm fieldset {border:none;min-width:0;padding:0 0 20px;margin:0}
-#readForm legend {font-weight:650;margin:0 0 9px;padding:0}
-#readForm label {display:flex;align-items:baseline;cursor:pointer;gap:12px;border-radius:10px;padding:9px 10px}
-#readForm input {width:16px;height:16px;flex:none;accent-color:var(--mint);margin:0}
-#readForm label:hover, #readForm label:has(:checked), .option.chosen {background:#e8f5ec;color:#225f50;border-color:#80bca6}
-#readForm label:focus-within {outline:2px solid var(--mint)}
+:is(#readForm,#earForm) fieldset {border:none;min-width:0;padding:0 0 20px;margin:0}
+:is(#readForm,#earForm) legend {font-weight:650;margin:0 0 9px;padding:0}
+:is(#readForm,#earForm) label {display:flex;align-items:baseline;cursor:pointer;gap:12px;border-radius:10px;padding:9px 10px}
+:is(#readForm,#earForm) input {width:16px;height:16px;flex:none;accent-color:var(--mint);margin:0}
+:is(#readForm,#earForm) label:hover, :is(#readForm,#earForm) label:has(:checked), .option.chosen {background:#e8f5ec;color:#225f50;border-color:#80bca6}
+:is(#readForm,#earForm) label:focus-within {outline:2px solid var(--mint)}
 .prep .yes {color:#1f7359}
 .prep .no {color:#b03b25}
 .paperParts {grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:16px}
