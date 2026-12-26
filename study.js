@@ -584,6 +584,7 @@ const Study = (() => {
  <h3>笔顺</h3><p>KanjiVG © Ulrich Apel。仅提取笔画路径，笔顺数据沿用 <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>。字典笔画数与演示分笔可能略有不同。</p>
  <h3>真人录音与合成音频</h3><p><a href="https://tatoeba.org/ja/downloads">Tatoeba</a> 的录音按条标注贡献者及 <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 或 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。含非商业限制的录音仅供非商业使用。原句按 <a href="https://creativecommons.org/licenses/by/2.0/fr/">CC BY 2.0 FR</a> 署名，本站另译中文。</p>
  <p>文学原声由 ekzemplaro 为 LibriVox 朗读，来自青空文库公有领域作品。音频与时间轴取自 <a href="https://github.com/kaiidams/Kokoro-Speech-Dataset">Kokoro Speech Dataset</a>，对齐与标注由 Katsuya Iida 制作。词汇和自编模考朗读为 Open JTalk 合成音。</p>
+ <h3>漫画对话与跟读</h3><p>四名原创人物使用 <a href="https://voicevox.hiroshiba.jp/">VOICEVOX</a> 合成日语。校园组由 VOICEVOX:春日部つむぎ 和 VOICEVOX:玄野武宏 配音，职场组由 VOICEVOX:青山龍星 和 VOICEVOX:No.7 配音。本站为个人免费学习项目，另行使用录音须遵循各音库条款。</p>
  <p>本项目与 JLPT 主办方无隶属关系。考试时间参考 <a href="https://info.jees-jlpt.jp/info/2026-1jisshiannai.html">JEES 考试说明</a>。详见 <a href="https://github.com/oumaekumi/jphub/blob/main/CREDITS.md">授权与来源清单</a>。</p>${link('jlpt','返回备考','light')}</section></div>`;
  return {view,mount,cleanup,credits};
 })();

@@ -1,4 +1,29 @@
 'use strict';
+// The left speaker changes from a student to a male colleague in office scenes.
+// Keep the portrait, speech sample, role-play hint and repeat buttons on one mapping.
+const DialogueCast=(()=>{
+ const campus=['hana','ren'],office=['kei','yui'];
+ const pair=id=>id>48||[7,14,16,25,34,41,47,48].includes(id)?office:campus;
+ const voice=(id,i)=>pair(id)[i%2];
+ const atlas=id=>{
+  const hi=window.matchMedia('(min-width:721px) and (min-resolution:1.5dppx), (min-width:480px) and (min-resolution:2.5dppx)').matches;
+  return 'assets/actors/'+(pair(id)===office?'office':'campus')+(hi?'-510':'-326')+'.webp';
+ };
+ const loaded=new Map();
+ function warm(id,priority='high'){
+  const src=atlas(id);
+  if(!loaded.has(src)){
+   const img=new Image();
+   img.fetchPriority=priority;
+   img.onerror=()=>loaded.delete(src);
+   loaded.set(src,img);img.src=src;
+  }else if(priority==='high')loaded.get(src).fetchPriority='high';
+  return src;
+ }
+ const direct=location.hash.match(/^#lesson\/(\d{1,3})\/talk$/);
+ if(direct&&Number(direct[1])>=1&&Number(direct[1])<=104)warm(Number(direct[1]));
+ return {voice,warm};
+})();
 // Each row is tied to a stable course id. Backgrounds reuse hand-drawn SVG scenery.
 const Scene = (() => {
  const places={class:'教室',street:'街角',home:'客厅',rail:'车站',cafe:'餐厅',hill:'山间',park:'公园',shop:'店铺',books:'图书室',office:'办公室',sport:'运动场',sea:'水边',night:'夜晚街头',art:'文化会馆'};
@@ -174,8 +199,8 @@ const Scene = (() => {
   return '<div id="scene">'+paint()+'</div>';
  }
  function characters(){
-  const job=lesson.book>=3||[7,14,16,25,34,41,47,48].includes(lesson.id);
-  return [0,1].map(i=>`<div aria-hidden="true" class="actor actor${i} ${job?'work':''}"><div></div><strong>${label(i)}</strong></div>`).join('');
+  const src=DialogueCast.warm(lesson.id);
+  return [0,1].map(i=>`<div aria-hidden="true" data-actor="${DialogueCast.voice(lesson.id,i)}" class="actor actor${i}"><div><img alt="" src="${src}" fetchpriority="high"><img class="lips" alt="" src="${src}"></div><strong>${label(i)}</strong></div>`).join('');
  }
  function bubble(i,hide){
   const [ja,zh]=lesson.talk[i],side=i%2;
@@ -216,7 +241,7 @@ const Scene = (() => {
     <div class="line takeScene"><span>跟读角色 ${label(role)} 的台词，录音仅在本页回放。</span>${btn('rec:8',ic('mic',18),'rec','录音跟读')}</div><div class="take" id="take8"></div>
     <div class="line sceneFoot">${ctrl('translation',showChinese?'收起译文':'显示译文')}${pair===1?ctrl('mode-'+(2-role),'换个角色再练','primary small'):ctrl('next','进入下一幕 '+ic('arr',15),'primary small')}</div>`;
   }
-  return header+art+lower;
+  return header+art+lower+voiceCredit(lesson);
  }
  function draw(){
   const host=$('#scene');
@@ -232,14 +257,13 @@ const Scene = (() => {
   if(!host||!lesson.talk[i])return;
   const target=$('[data-a="scene:say-'+i+'"]')||$('[data-a="scene:hint"]');
   if(!target)return;
-  $('.anime').dataset.speaker=String(i%2);
   if(all)host.classList.add('auto');
   play(lesson.talk[i][0],target,()=>{
     if(!all||!host.isConnected)return;
     if(i===3){host.classList.remove('auto');return}
     if(i===1){pair=1;draw()}
     speak(i+1,true);
-  });
+  },db.speed,DialogueCast.voice(lesson.id,i));
  }
  function turn(j){
   pair=j;miss=false;correct=false;options=null;draw();

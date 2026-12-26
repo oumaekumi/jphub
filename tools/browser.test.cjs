@@ -14,7 +14,7 @@ test('JPHub browser checks', async (t) => {
   const server = http.createServer(async (req, res) => {
     const file = req.url.split('?')[0].slice(1) || 'index.html';
     if (
-      !/^(index\.html|(app|audio|course|library|progress|study|scenes|history)\.js|(style|study|practice)\.css|assets\/(coast\.webp|skills\.webp|cast\.png|official\/(index\.js|20(12|18)-N[1-5](V|G|R|L|script)-\d+\.webp)|mark\.svg|audio\/[0-9a-f]{12}\.mp3|prep\/((prepBank|prepSounds|prepNative|prepStrokes|reading|listening|papers)\.js|(words|mock|native)\/(book)?[0-9-]+\.(mp3|flac))))$/.test(
+      !/^(index\.html|(app|audio|course|library|progress|study|scenes|history)\.js|(style|study|practice)\.css|assets\/(coast\.webp|skills\.webp|actors\/(campus|office)-(326|510)\.webp|dialogue\/(hana|ren|kei|yui)-[0-9a-f]{12}\.mp3|official\/(index\.js|20(12|18)-N[1-5](V|G|R|L|script)-\d+\.webp)|mark\.svg|audio\/[0-9a-f]{12}\.mp3|prep\/((prepBank|prepSounds|prepNative|prepStrokes|reading|listening|papers)\.js|(words|mock|native)\/(book)?[0-9-]+\.(mp3|flac))))$/.test(
         file,
       )
     ) {
@@ -349,6 +349,10 @@ test('JPHub browser checks', async (t) => {
     await page.waitForSelector('#scene .bubble');
     assert.equal(await page.locator('#scene .actor').count(),2);
     await act('say-0');await page.waitForFunction(()=>audio?.currentTime>0);
+    assert.match(await page.evaluate(()=>audio.src),/dialogue\/hana-/);
+    assert.equal(await page.locator('.actor.talking').getAttribute('data-actor'),'hana');
+    await act('say-1');await page.waitForFunction(()=>audio?.currentTime>0);
+    assert.match(await page.evaluate(()=>audio.src),/dialogue\/ren-/);
     await act('translation');assert.equal(await page.locator('.bubbleCN').count(),2);
     await act('mode-2');
     for(let j=0;j<2;j++){
@@ -361,10 +365,27 @@ test('JPHub browser checks', async (t) => {
     }
     assert((await read(page)).steps['1'].includes('talk'));
     await page.goto(base+'#lesson/104/talk');
-    await page.waitForSelector('.actor.work');
+    await page.waitForSelector('.actor[data-actor="kei"]');
+    await act('say-1');await page.waitForFunction(()=>audio?.currentTime>0);
+    assert.match(await page.evaluate(()=>audio.src),/dialogue\/yui-/);
+    assert.equal(await page.locator('.actor.talking').getAttribute('data-actor'),'yui');
     await act('mode-1');
     assert.equal(await page.locator('.rolePick .option').count(),3);
     assert.equal(await page.locator('.bubble[lang="ja"],button.bubble').count(),0);
+  });
+  await t.test('role playback, fallback and speaking examples agree on the voice',async()=>{
+    await page.goto(base+'#lesson/96/speak');
+    await click('.sample button[data-voice="kei"]');
+    await page.waitForFunction(()=>audio?.currentTime>0);
+    assert.match(await page.evaluate(()=>audio.src),/dialogue\/kei-/);
+    await page.route('**/dialogue/yui-*.mp3',r=>r.abort());
+    await page.goto(base+'#lesson/96/talk');
+    await click('[data-a="scene:say-1"]');
+    await page.waitForFunction(()=>audio?.currentTime>0);
+    assert.match(await page.evaluate(()=>audio.src),/assets\/audio\//);
+    await click('[data-a="scene:say-1"]');
+    assert.equal(await page.locator('.actor.talking').count(),0);
+    await page.unroute('**/dialogue/yui-*.mp3');
   });
   await t.test('official sheets have independent progress, answer keys, page links and timed sections',async()=>{
     const act=a=>click('[data-a="paper:'+a+'"]');

@@ -14,7 +14,20 @@
 
 ## 互动对话插画
 
-`assets/cast.png` 是使用 ImageGen 为 JPHub 生成的四人透明立绘图集，含两位大学生和两位职业人士。网页用 CSS 选择人物，SVG 背景与日文气泡由 `scenes.js` 绘制和排版。角色对话使用原课件的合成音频。
+`assets/actors` 使用 OpenAI ImageGen 为 JPHub 生成的原创人物与倾听表情，含两位大学生和两位职业人士。网页按设备分辨率选择 WebP 图集。SVG 背景与日文气泡由 `scenes.js` 绘制和排版。
+
+## 日语角色配音
+
+情景对话、角色提示和跟读使用 [VOICEVOX](https://voicevox.hiroshiba.jp/) 的日语语音合成。音频来自 VOICEVOX Core 0.17.2、音声模型 0.16.4 的标准音色（ノーマル）。以课文为单位校正读音后逐句合成，响度调整并编码为单声道 MP3。声源名称仅用于标注合成音来源，原创建模人物与音源角色无关。
+
+| 文件前缀 | 角色 | 音源署名 |
+| --- | --- | --- |
+| hana | 校园 A | VOICEVOX:春日部つむぎ |
+| ren | 校园 B | VOICEVOX:玄野武宏 |
+| kei | 职场 A | VOICEVOX:青山龍星 |
+| yui | 职场 B | VOICEVOX:No.7 |
+
+`assets/dialogue` 内音频用于本个人非商业学习网站，仅包含课程成品。请保留署名并遵循 [VOICEVOX 使用条款](https://voicevox.hiroshiba.jp/term/)、[各音库的许可及禁止事项](https://github.com/VOICEVOX/voicevox_vvm/blob/0.16.4/README.md) 和 [No.7 的使用条件](https://voiceseven.com/#j0200)。企业使用和商业使用可能需要额外许可。未分发合成模型、引擎及个人音色。
 
 ## JLPT 备考资料
 
@@ -25,7 +38,7 @@
 
 ## 合成日语音频
 
-课件、词汇读音及模考中的合成语音由 pyopenjtalk-plus 和 HTS Voice "Mei" (mei_normal) 合成。音频经过读音调整、剪裁静音、响度归一和 MP3 编码。Mei 由 MMDAgent Project Team 发布。Copyright © 2009–2013 Nagoya Institute of Technology, Department of Computer Science. [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/) · [MMDAgent](https://www.mmdagent.jp/). 本仓库包含合成后的朗读，不分发引擎和模型本体。
+其他课件朗读、词汇读音及模考中的合成语音由 pyopenjtalk-plus 和 HTS Voice "Mei" (mei_normal) 合成。音频经过读音调整、剪裁静音、响度归一和 MP3 编码。Mei 由 MMDAgent Project Team 发布。Copyright © 2009–2013 Nagoya Institute of Technology, Department of Computer Science. [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/) · [MMDAgent](https://www.mmdagent.jp/). 本仓库包含合成后的朗读，不分发引擎和模型本体。
 
 ## 网站插画
 

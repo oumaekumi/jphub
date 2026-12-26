@@ -8,11 +8,13 @@
 .anime {position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:clamp(245px,24vw,306px);padding:24px 0;background:#d9ede7;border-radius:17px}
 .stageView {position:absolute;inset:0;width:100%;height:100%;z-index:-2}
 .actor {position:absolute;width:34%;max-width:277px;bottom:-2px;aspect-ratio:1;z-index:-1;transition:transform .25s ease,filter .22s ease}
-.actor>div {width:100%;height:100%;background-image:url('assets/cast.png');background-size:200% 204%;background-position:0 0;background-repeat:no-repeat}
+.actor>div {position:relative;width:100%;height:100%;overflow:hidden}
+.actor img {position:absolute;inset:0;width:200%;height:200%;max-width:none;pointer-events:none}
+.actor1 img {left:-100%}
+.actor img.lips {top:-100%;visibility:hidden}
+.actor.talking img.lips {visibility:visible}
 .actor0 {left:-2.5%}
 .actor1 {right:-3%}
-.actor1>div {background-position-x:100%}
-.actor.work>div {background-position-y:99%}
 .actor strong {position:absolute;bottom:15px;width:29px;height:29px;display:grid;place-items:center;border:2px solid white;color:white;box-shadow:0 2px 5px #1328393b;font-size:15px;border-radius:50%}
 .actor0 strong {left:21%;background:#d54734}
 .actor1 strong {right:21%;background:#26755e}
@@ -30,9 +32,11 @@
 .bubble.pending {display:flex;background:#fff4d8;font-size:16px;padding:14px}
 .waiting {align-self:flex-end;color:white;background:#1b303cd9;border-radius:24px;font-size:14px;padding:6px 16px}
 .anime button.bubble:hover {transform:translateY(-2px)}
-.anime button.bubble.voicing {background:#fff2ca;outline:3px solid #f6af4a;color:#243037}
-.anime:has(.bubble0.voicing) .actor0,.anime:has(.bubble1.voicing) .actor1 {transform:translateY(-1px) scale(1.038);transform-origin:50% 100%}
-.anime:has(.bubble0.voicing) .actor1,.anime:has(.bubble1.voicing) .actor0 {filter:brightness(.84) saturate(.85)}
+.anime button.bubble.voicing {background:#fff2ca !important;outline:3px solid #f6af4a;color:#243037 !important}
+.anime .bubble.voicing small {color:#803616}
+.anime .bubble.voicing:after {background:#fff2ca}
+.actor.talking {transform:translateY(-1px) scale(1.038);transform-origin:50% 100%}
+.anime:has(.talking) .actor:not(.talking) {filter:brightness(.84) saturate(.85)}
 .sceneFoot button:disabled {opacity:.4}
 .sceneFoot .light,.sceneFoot .primary {min-height:39px}
 .sceneTip {font-size:13px;margin:11px 0 14px;align-items:baseline}

@@ -11,7 +11,7 @@ function run(...args) {
 
 const html = fs.readFileSync('index.html', 'utf8');
 const sources = [...html.matchAll(/<script\s+defer\s+src="([^"?]+)/g)].map((m) => m[1]);
-assert.deepEqual(sources, ['course.js', 'library.js', 'audio.js', 'progress.js', 'study.js', 'scenes.js', 'assets/official/index.js', 'history.js', 'app.js']);
+assert.deepEqual(sources, ['scenes.js', 'course.js', 'library.js', 'audio.js', 'progress.js', 'study.js', 'assets/official/index.js', 'history.js', 'app.js']);
 assert.equal((html.match(/<script\b/gi) || []).length, sources.length);
 const policy = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i)?.[1];
 assert(policy && html.indexOf(policy) < html.indexOf('<script'));
@@ -27,7 +27,7 @@ for (const d of [
 ])
   assert(directives.includes(d), 'Missing policy directive ' + d);
 assert(!policy.includes('unsafe-'));
-for (const f of ['style.css', 'study.css','practice.css','assets/cast.png', 'assets/mark.svg', 'assets/coast.webp', 'assets/skills.webp'])
+for (const f of ['style.css', 'study.css','practice.css',...['campus','office'].flatMap(pair=>[326,510].map(size=>'assets/actors/'+pair+'-'+size+'.webp')), 'assets/mark.svg', 'assets/coast.webp', 'assets/skills.webp'])
   assert(fs.statSync(f).size > 0, 'Missing asset ' + f);
 for (const file of sources) run('--check', file);
 
@@ -44,7 +44,8 @@ if (fs.existsSync('.git')) {
     'style.css',
     'study.css',
     'practice.css',
-    'assets/cast.png',
+    ...['campus','office'].flatMap(pair=>[326,510].map(size=>'assets/actors/'+pair+'-'+size+'.webp')),
+    ...fs.readdirSync('assets/dialogue').map(name=>'assets/dialogue/'+name),
     ...fs.readdirSync('assets/official').map(name=>'assets/official/'+name),
     ...fs.readdirSync('assets/prep',{recursive:true,withFileTypes:true})
       .filter(f=>f.isFile()).map(f=>path.relative('.',path.join(f.parentPath,f.name)).split(path.sep).join('/')),
@@ -60,6 +61,7 @@ if (fs.existsSync('.git')) {
     assert(tracked.has(f), 'Untracked runtime asset ' + f);
 }
 run('tools/validate.cjs');
+run('tools/dialogue.test.cjs');
 run('tools/prep.test.cjs');
 run('tools/official.test.cjs');
 run('--test', 'tools/progress.test.cjs');

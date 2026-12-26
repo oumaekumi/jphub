@@ -192,8 +192,9 @@ function header(page, volume) {
   $('#nav').innerHTML =
     `<div class="wrap top">${link('home', '<img src="assets/mark.svg" alt="">JPHub', 'brand')}<nav>${tabs.map(([p, t, k]) => link(target(p), ic(k, 18) + t, p === active ? 'on' : '')).join('')}</nav><div class="tools">${btn('search', ic('search', 22), 'plain', '搜索课程和词汇')}<b></b>${btn('profile', ic('fire', 20, true) + streak() + ' 天', 'flame', '连续学习天数')}${btn('profile', avatar, 'avatar', '我的学习与设置')}</div></div>`;
 }
-const sound = (s, cls = '', t = '播放日语') =>
-  `<button data-say="${esc(s)}" aria-label="${t}" title="${t}" class="sound ${cls}">${ic('sound', 18)}</button>`;
+const actorVoice = (l,i) => typeof DialogueCast === 'undefined' ? '' : DialogueCast.voice(l.id,i);
+const sound = (s, cls = '', t = '播放日语', voice = '') =>
+  `<button data-say="${esc(s)}"${voice?' data-voice="'+voice+'"':''} aria-label="${t}" title="${t}" class="sound ${cls}">${ic('sound', 18)}</button>`;
 let audio = null,
   queue = 0;
 function silence(except) {
@@ -202,17 +203,17 @@ function silence(except) {
   });
   queue++;
   if (audio) {
-    audio.onended = audio.onerror = null;
+    audio.onended = audio.onerror = audio.onplaying = audio.onwaiting = null;
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
     audio = null;
   }
-  $$('.voicing').forEach((x) => x.classList.remove('voicing'));
+  $$('.voicing,.actor.talking').forEach((x) => x.classList.remove('voicing','talking'));
 }
 // Reuse a single browser player even during rapid dialogue changes.
 let coursePlayer;
-function play(text, el, after, rate = db.speed) {
+function play(text, el, after, rate = db.speed, voice = '') {
   const was = el?.classList.contains('voicing');
   silence();
   if (was) return;
@@ -224,25 +225,38 @@ function play(text, el, after, rate = db.speed) {
   el?.classList.add('voicing');
   const token = queue;
   coursePlayer ??= new Audio();
-  audio = coursePlayer;
-  audio.src = 'assets/audio/' + clip[0] + '.mp3';
-  audio.playbackRate = rate;
-  const clear = () => {
-    if (token === queue) {
+  const player = audio = coursePlayer;
+  const actor = voice ? Array.from($$('.actor')).find(x => x.dataset.actor === voice) : null;
+  const original = 'assets/audio/' + clip[0] + '.mp3';
+  let attempt = 0;
+  function start(character) {
+    const thisAttempt = ++attempt;
+    const active = () => token === queue && attempt === thisAttempt && audio === player;
+    const clear = () => {
+      if (!active()) return false;
       el?.classList.remove('voicing');
+      actor?.classList.remove('talking');
+      player.onended = player.onerror = player.onplaying = player.onwaiting = null;
       audio = null;
       return true;
-    }
-  };
-  audio.onerror = () => {
-    if (clear()) toast('音频加载中断，请重新播放或查看原文。');
-  };
-  audio.onended = () => {
-    if (clear() && after) after();
-  };
-  audio.play().catch(() => {
-    if (clear()) toast('音频未能加载，请检查网络或本地资源。');
-  });
+    };
+    const failed = () => {
+      if (!active()) return;
+      actor?.classList.remove('talking');
+      if (character) {
+        toast('角色音频暂不可用，改用课件朗读。');
+        start(false);
+      } else if (clear()) toast('音频未能加载，请检查网络或本地资源。');
+    };
+    player.src = character ? 'assets/dialogue/' + voice + '-' + clip[0] + '.mp3' : original;
+    player.playbackRate = rate;
+    player.onplaying = () => { if (active()) actor?.classList.add('talking') };
+    player.onwaiting = () => { if (active()) actor?.classList.remove('talking') };
+    player.onerror = failed;
+    player.onended = () => { if (clear() && after) after() };
+    player.play().catch(failed);
+  }
+  start(['hana','ren','kei','yui'].includes(voice));
 }
 function modal(title, body) {
   const d = $('#dialog');
@@ -385,8 +399,19 @@ const star = (k) =>
     'star ' + (db.stars.includes(k) ? 'saved' : ''),
     db.stars.includes(k) ? '取消收藏' : '收藏到复习本',
   );
+// Contextual readings for the recorded dialogue. The base index is also used by vocabulary.
+const dialogueReadings = new Map([
+  ['毎日声に出して読むようにしていますか。', 'マイニチ、コエニダシテヨムヨーニシテイマスカ。'],
+  ['営業部の方のはずです。', 'エーギョーブノカタノハズデス。'],
+  ['高齢の方にとって分かりやすい名前ですか。', 'コーレーノカタニトッテワカリヤスイナマエデスカ。'],
+  ['長い分、少し重くなります。', 'ナガイブン、スコシオモクナリマス。'],
+  ['念のため明朝も見に行きます。', 'ネンノタメミョーチョーモミニイキマス。'],
+  ['その分、配る資料を減らしてはどうでしょう。', 'ソノブン、クバルシリョーヲヘラシテワドーデショー。'],
+  ['この味は港町ならではのものですね。', 'コノアジワミナトマチナラデワノモノデスネ。'],
+  ['議題ごとに間を取りましょう。', 'ギダイゴトニマヲトリマショー。'],
+]);
 function phonetic(text) {
-  const voice = typeof audioMap === 'undefined' ? null : audioMap[text]?.[1];
+  const voice = dialogueReadings.get(text) ?? (typeof audioMap === 'undefined' ? null : audioMap[text]?.[1]);
   if (!voice) return '';
   const hira = voice.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
   return `<details class="reading"><summary>听读提示</summary><span lang="ja">${esc(hira)}</span><small>按合成音标注，ー 表示拉长一拍，助词按实际读音标记。</small></details>`;
@@ -405,6 +430,8 @@ function wordRow({ w, r, z, key: k }) {
 function lessonPage(l, p) {
   lessonNow = l;
   partNow = p;
+  if (p === 'grammar' && typeof DialogueCast !== 'undefined' && !navigator.connection?.saveData)
+    DialogueCast.warm(l.id,'low');
   const n = l.id,
     idx = phases.indexOf(p);
   if (!completed(n)) {
@@ -458,7 +485,7 @@ function dialogue(l) {
   return l.talk
     .map(
       ([text, zh], i) =>
-        `<div class="talk"><span>${i % 2 ? 'B' : 'A'}</span><div><b lang="ja">${text}</b>${phonetic(text)}<details><summary>查看译文</summary>${zh}</details></div>${sound(text)}</div>`,
+        `<div class="talk"><span>${i % 2 ? 'B' : 'A'}</span><div><b lang="ja">${text}</b>${phonetic(text)}<details><summary>查看译文</summary>${zh}</details></div>${sound(text,'','播放角色台词',actorVoice(l,i))}</div>`,
     )
     .join('');
 }
@@ -470,14 +497,18 @@ function speakAll(el, i = 0) {
   if (!lessonNow?.talk[i]) return;
   play(lessonNow.talk[i][0], el, () => {
     if (el.isConnected) speakAll(el, i + 1);
-  });
+  }, db.speed, actorVoice(lessonNow,i));
+}
+function voiceCredit(l) {
+  const names=actorVoice(l,0)==='hana'?['春日部つむぎ','玄野武宏']:['青山龍星','No.7'];
+  return typeof DialogueCast==='undefined'?'':`<p class="refLine">日语合成音　A　VOICEVOX:${names[0]}　 B　VOICEVOX:${names[1]}　${link('credits','配音说明')}</p>`;
 }
 function speaking(l) {
   return `<p>逐句听示范，跟读后录下自己的声音。对照原音，留意长音、停顿和句尾语调。</p>
- ${l.talk.map(([x, z], i) => `<div class="sample"><div><b lang="ja">${x}</b>${phonetic(x)}<p>${z}</p></div>${sound(x)}${btn('rec:' + i, ic('mic', 18), 'rec', '录音跟读')}</div><div id="take${i}" class="take"></div>`).join('')}
+ ${l.talk.map(([x, z], i) => `<div class="sample"><div><b lang="ja">${x}</b>${phonetic(x)}<p>${z}</p></div>${sound(x,'','播放角色台词',actorVoice(l,i))}${btn('rec:' + i, ic('mic', 18), 'rec', '录音跟读')}</div><div id="take${i}" class="take"></div>`).join('')}
  ${l.book>1 ? `<h3>脱稿挑战</h3><div class="sample"><p>${l.goal}。试用一个本课句型，${l.book>=5 ? '补充一条不同意见' : '换一个细节再说一遍'}。</p>${btn('rec:4',ic('mic',18),'rec','录制自由表达')}</div><div id="take4" class="take"></div>` : ''}
  <p class="muted">每次最多录制 30 秒，切到后台会停止录音。录音仅在本页回放，离开即清除。没有麦克风时可直接朗读。</p>
- <label class="confirm"><input type="checkbox" id="spoken"> 我已开口跟读，并对照示范检查了发音</label>`;
+ <label class="confirm"><input type="checkbox" id="spoken"> 我已开口跟读，并对照示范检查了发音</label>${voiceCredit(l)}`;
 }
 let recorder = null,
   requestId = 0,
@@ -896,7 +927,7 @@ function about() {
  <div class="box sheet">${books.map(b=>`<article><h3><em>${b.level}</em>　${b.name} <small>已完成 ${bookDone(b)} / ${b.end - b.start + 1} 课</small></h3><p>${b.goal}</p>${link('catalog/'+b.id, '进入课程 '+ic('arr'), 'light small')}</article>`).join('')}
  <h3>课程说明</h3><p>按《新版中日交流标准日本语》第二版六册课序和主题编排的原创精讲。共 104 课，每课 12 个核心词条，另有 12 个补充或单元复习词条。课程没有收录教材原文或原版音频。</p>
  <p>级别用于安排学习顺序，练习成绩仅反映本站表现。备考区提供分级词卡、真人原声、长篇精读与分段计时模考。完成训练不等于达到考试合格标准。</p><div class="actions">${link('jlpt','进入 JLPT 备考','primary')}${link('credits','资料与授权','light')}</div>
- <p>课件和词卡使用 Open JTalk 与 HTS Voice “Mei” 合成发音，语调可能与真人不同。备考区另有真人精听和文学朗读。录音和写作采用自主对照，不自动判分。进度保存在当前浏览器，可从头像菜单导出。</p>
+ <p>情景对话和口语跟读由 VOICEVOX 分角色合成。其他课件和词卡使用 Open JTalk 与 HTS Voice “Mei” 合成发音，语调可能与真人不同。备考区另有真人精听和文学朗读。录音和写作采用自主对照，不自动判分。进度保存在当前浏览器，可从头像菜单导出。</p>
  <a class="muted" href="https://github.com/oumaekumi/jphub">GitHub · oumaekumi/jphub ${ic('right')}</a></div></div>`;
 }
 function search() {
@@ -1068,7 +1099,7 @@ document.addEventListener('click', (e) => {
   }
   if ((micWaiting || recorder) && !el.classList.contains('rec')) stopRec(false);
   if (el.dataset.say) {
-    play(el.dataset.say, el);
+    play(el.dataset.say, el, null, db.speed, el.dataset.voice);
     return;
   }
   const [a, v] = (el.dataset.a || '').split(':'),
