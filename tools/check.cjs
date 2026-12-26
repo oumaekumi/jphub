@@ -11,7 +11,7 @@ function run(...args) {
 
 const html = fs.readFileSync('index.html', 'utf8');
 const sources = [...html.matchAll(/<script\s+defer\s+src="([^"?]+)/g)].map((m) => m[1]);
-assert.deepEqual(sources, ['course.js', 'library.js', 'audio.js', 'progress.js', 'study.js', 'app.js']);
+assert.deepEqual(sources, ['course.js', 'library.js', 'audio.js', 'progress.js', 'study.js', 'scenes.js', 'assets/official/index.js', 'history.js', 'app.js']);
 assert.equal((html.match(/<script\b/gi) || []).length, sources.length);
 const policy = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i)?.[1];
 assert(policy && html.indexOf(policy) < html.indexOf('<script'));
@@ -27,7 +27,7 @@ for (const d of [
 ])
   assert(directives.includes(d), 'Missing policy directive ' + d);
 assert(!policy.includes('unsafe-'));
-for (const f of ['style.css', 'study.css', 'assets/mark.svg', 'assets/coast.webp', 'assets/skills.webp'])
+for (const f of ['style.css', 'study.css','practice.css','assets/cast.png', 'assets/mark.svg', 'assets/coast.webp', 'assets/skills.webp'])
   assert(fs.statSync(f).size > 0, 'Missing asset ' + f);
 for (const file of sources) run('--check', file);
 
@@ -43,6 +43,9 @@ if (fs.existsSync('.git')) {
     'index.html',
     'style.css',
     'study.css',
+    'practice.css',
+    'assets/cast.png',
+    ...fs.readdirSync('assets/official').map(name=>'assets/official/'+name),
     ...fs.readdirSync('assets/prep',{recursive:true,withFileTypes:true})
       .filter(f=>f.isFile()).map(f=>path.relative('.',path.join(f.parentPath,f.name)).split(path.sep).join('/')),
     ...sources,
@@ -58,6 +61,7 @@ if (fs.existsSync('.git')) {
 }
 run('tools/validate.cjs');
 run('tools/prep.test.cjs');
+run('tools/official.test.cjs');
 run('--test', 'tools/progress.test.cjs');
 if (process.argv.includes('--browser')) run('--test', 'tools/browser.test.cjs');
 console.log('JPHub checks passed.');

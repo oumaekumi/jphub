@@ -47,7 +47,7 @@ function createProgress({ lessons, phases, storage }) {
     record(obj);
     for (const [k, v] of Object.entries(obj)) {
       check(allowed(k));
-      verify(v);
+      verify(v,k);
     }
   }
   function unique(a, allowed) {
@@ -94,9 +94,29 @@ function createProgress({ lessons, phases, storage }) {
           new Set(list).size===list.length && list.every(n=>num(n,a.answers.length-1)));
     }
   }
+  const bookSizes={"2012-N1":[25,20,24,36],"2012-N2":[32,22,21,31],"2012-N3":[33,23,16,27],"2012-N4":[34,25,10,28],"2012-N5":[33,26,6,24],"2018-N1":[25,20,25,37],"2018-N2":[32,22,21,32],"2018-N3":[35,23,16,28],"2018-N4":[35,25,10,28],"2018-N5":[35,26,6,24]};
+  function validatePapers(drafts){
+    dict(drafts,k=>own(bookSizes,k),(v,k)=>{
+      record(v,['index','answers','flags','part','timed','until','done']);
+      const [w,g,r,l]=bookSizes[k],n=w+g+r+l,lv=Number(k.at(-1));
+      const ix=i=>Number.isInteger(i)&&i>=0&&i<n;
+      check(ix(v.index)&&Array.isArray(v.answers)&&v.answers.length===n&&
+        v.answers.every(x=>Number.isInteger(x)&&x>=0&&x<=4));
+      check(Array.isArray(v.flags)&&v.flags.length<=n&&v.flags.every(ix)&&new Set(v.flags).size===v.flags.length);
+      check(typeof v.done==='boolean'&&typeof v.timed==='boolean'&&Number.isSafeInteger(v.until)&&v.until>=0);
+      const split=lv<=2?[0,n-l,n]:[0,w,n-l,n];
+      check(Number.isInteger(v.part)&&v.part>=0&&v.part<split.length-1);
+      if(v.done||!v.timed)check(v.until===0);
+      if(v.timed&&!v.done)check(v.index>=split[v.part]&&v.index<split[v.part+1]&&(v.part>0||v.until>0));
+    });
+  }
   function validate(d) {
     record(d);
     const keys = Object.keys(fresh());
+    if(own(d,'official')){
+      keys.push('official');
+      validatePapers(d.official);
+    }
     if (own(d,'study')) {
       keys.push('study');
       validateStudy(d.study);

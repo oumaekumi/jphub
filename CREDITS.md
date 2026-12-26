@@ -2,6 +2,20 @@
 
 课程编排参考[人民教育出版社的第二版初级书目](https://www.pep.com.cn/products/jc/dwhytsh/201711/t20171107_1920490.shtml)。JPHub 为独立编写的学习网站，与出版社无隶属关系。
 
+## 官方问题集
+
+出典　日本語能力試験公式ウェブサイト(https://www.jlpt.jp/)
+
+[国際交流基金、日本国際教育支援協会的《日本語能力試験公式問題集》及第二集](https://www.jlpt.jp/samples/sampleindex.html)，分别于 2012 年和 2018 年出版。按[网站政策第 1 条第 4 款](https://www.jlpt.jp/e/policy.html)在本免费日语教学网站中标注出处并复制允许使用的原页。原权利人保有版权。公开源码或下载资料不改变这些使用条件。收费使用、改编和另行分发前请核对官网许可。
+
+- `assets/official` 存放原版试题页和听力文字稿的 WebP 渲染件，文件名保留版次、级别、科目和 PDF 物理页码。索引按正答表分组，去除听力例题，保留分支小题。两辑来源可从站内按科目打开，如 [N5 第一辑正答表](https://www.jlpt.jp/samples/sample2012/pdf/N5answer.pdf) 和 [N1 第二辑正答表](https://www.jlpt.jp/samples/sample2018/pdf/N1answer.pdf)。
+- N1 语法第 7 大题、N1 与 N2 读解的非信息检索部分由官方原卷提供。本站没有复制这些卷面或任何官方听力音轨。官方外链维护期间可能不可用。用户可在浏览器选取本地音频，不上传或保存在学习备份中。
+- 官方试题、站内模拟题、对话及题卡界面均有各自的出处。JPHub 与主办方没有隶属关系。
+
+## 互动对话插画
+
+`assets/cast.png` 是使用 ImageGen 为 JPHub 生成的四人透明立绘图集，含两位大学生和两位职业人士。网页用 CSS 选择人物，SVG 背景与日文气泡由 `scenes.js` 绘制和排版。角色对话使用原课件的合成音频。
+
 ## JLPT 备考资料
 
 - [OpenJLPT](https://github.com/evanclan/OpenJLPT/tree/cc55e75f14e911fa2ad6eb4d6fdfdf93e8779c40) 的词汇、汉字和语法经过筛选、字段重排、读音整理、增加中文释义与补充词条。含 EDRDG 的 JMdict、KANJIDIC2 数据，Jonathan Waller 等人的分级及 Tatoeba 例句。例句可从词卡按编号回到贡献页。词典及语法改编数据沿用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，详见[上游完整署名](assets/prep/notice/OpenJLPT.md)及[许可](assets/prep/notice/OpenJLPT.txt)。这些学习分级未经 JLPT 主办方认定。

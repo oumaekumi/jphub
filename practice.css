@@ -1,0 +1,138 @@
+/* Dialogue stage, with the speech kept as native button text. */
+.sceneTools,.sceneFoot,.sceneTip,.sceneDone,.takeScene {display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;margin:15px 0}
+.sceneTools>span,.sceneTip,.takeScene {font-size:14px;color:var(--faint)}
+.sceneModes,.sceneFoot>div {display:flex;align-items:center;gap:8px}
+.sceneModes {gap:3px;background:#f4f2ed;border-radius:11px;padding:4px}
+.sceneModes button {font-size:14px;padding:6px 15px;border-radius:9px;font-weight:600}
+.sceneModes .active {background:white;box-shadow:0 1px 4px #1f263522;color:#b53322}
+.anime {position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:clamp(245px,24vw,306px);padding:24px 0;background:#d9ede7;border-radius:17px}
+.stageView {position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.actor {position:absolute;width:34%;max-width:277px;bottom:-2px;aspect-ratio:1;z-index:-1;transition:transform .25s ease,filter .22s ease}
+.actor>div {width:100%;height:100%;background-image:url('assets/cast.png');background-size:200% 204%;background-position:0 0;background-repeat:no-repeat}
+.actor0 {left:-2.5%}
+.actor1 {right:-3%}
+.actor1>div {background-position-x:100%}
+.actor.work>div {background-position-y:99%}
+.actor strong {position:absolute;bottom:15px;width:29px;height:29px;display:grid;place-items:center;border:2px solid white;color:white;box-shadow:0 2px 5px #1328393b;font-size:15px;border-radius:50%}
+.actor0 strong {left:21%;background:#d54734}
+.actor1 strong {right:21%;background:#26755e}
+.balloons {display:flex;flex-direction:column;gap:18px;width:43%;padding:6px 0;align-self:center}
+.bubble {position:relative;background:#fffefa;text-align:left;flex-direction:column;align-items:stretch;gap:2px;max-width:96%;border-radius:22px;padding:12px 17px;box-shadow:0 3px 0 #263b4b25,0 8px 18px #21303924;line-height:1.6;overflow-wrap:anywhere;min-width:110px}
+.bubble:after {content:'';position:absolute;top:45%;width:22px;height:17px;background:inherit;clip-path:polygon(100% 0,100% 100%,0 60%)}
+.bubble0 {align-self:flex-start}
+.bubble1 {align-self:flex-end;background:#f6fffa}
+.bubble0:after {left:-18px}
+.bubble1:after {right:-18px;transform:scaleX(-1)}
+.bubble small {display:flex;align-items:center;gap:6px;color:#c73d28;font-size:14px;font-weight:700}
+.bubble1 small {color:var(--mint);justify-content:flex-end}
+.bubble [lang=ja] {font-weight:650;font-size:clamp(16px,1.4vw,19px)}
+.bubbleCN {font-size:14px;color:#53636d}
+.bubble.pending {display:flex;background:#fff4d8;font-size:16px;padding:14px}
+.waiting {align-self:flex-end;color:white;background:#1b303cd9;border-radius:24px;font-size:14px;padding:6px 16px}
+.anime button.bubble:hover {transform:translateY(-2px)}
+.anime button.bubble.voicing {background:#fff2ca;outline:3px solid #f6af4a;color:#243037}
+.anime:has(.bubble0.voicing) .actor0,.anime:has(.bubble1.voicing) .actor1 {transform:translateY(-1px) scale(1.038);transform-origin:50% 100%}
+.anime:has(.bubble0.voicing) .actor1,.anime:has(.bubble1.voicing) .actor0 {filter:brightness(.84) saturate(.85)}
+.sceneFoot button:disabled {opacity:.4}
+.sceneFoot .light,.sceneFoot .primary {min-height:39px}
+.sceneTip {font-size:13px;margin:11px 0 14px;align-items:baseline}
+.fullLines summary,.focusTerm summary {cursor:pointer;color:var(--mint);font-size:14px}
+.focusTerm {margin:0}
+.fullLines {border-top:1px solid var(--rule);padding-top:13px}
+.rolePick h3 {font-size:16px;margin:18px 0 10px}
+.rolePick .tryAgain {color:#983126;background:#fff2ed}
+#sceneFeedback {color:#a33a24;font-size:14px}
+.sceneDone {padding:12px 16px;border-radius:12px;background:#e8f6ed;color:var(--mint)}
+.takeScene {flex-wrap:nowrap}
+@media(max-width:1050px){
+ .balloons{width:48%}.actor0{left:-5%}.actor1{right:-5%}.bubble{padding:11px 13px}
+}
+@media(max-width:850px){
+ .anime {min-height:240px}
+ .balloons {gap:10px}
+ .actor {width:35%}
+}
+@media(max-width:580px){
+ .anime {display:block;padding:0 0 12px;background:#f6f2e9;overflow:hidden}
+ .stageView {height:clamp(142px,44vw,225px);position:relative;display:block}
+ .actor {top:clamp(8px,2vw,13px);width:43%;height:clamp(136px,42vw,215px);bottom:auto;overflow:hidden}
+ .actor0 {left:0}.actor1 {right:0}
+ .actor strong {bottom:10px}
+ .actor>div {height:auto;aspect-ratio:1;width:auto;max-height:100%;margin:auto}
+ .balloons {width:100%;gap:8px;padding:13px 21px 2px;position:relative;background:#f6f2e9}
+ .bubble {max-width:94%;padding:8px 13px;border-radius:14px;gap:5px;display:grid;grid-template-columns:19px minmax(0,1fr);box-shadow:0 2px 4px #4d402118}
+ .bubble small {align-self:center;flex-direction:column;gap:2px;line-height:1.1}
+ .bubbleCN {grid-column:2}
+ .bubble:after {width:14px;height:11px}
+ .bubble0:after {left:-12px}.bubble1:after {right:-12px}
+ .bubble.pending {padding:9px 12px}
+ .bubble.pending small {display:block;align-self:flex-start}
+ .sceneTools {gap:7px;margin:10px 0;font-size:12px}
+ .sceneModes button {font-size:13px;padding:6px 10px}
+ .sceneTools>span {font-size:12px}
+ .sceneTip {gap:5px}.sceneFoot {gap:8px}
+ .sceneFoot>div {gap:6px}
+ .sceneFoot button.small {font-size:13px;padding:7px 10px;gap:5px}
+}
+@media(prefers-reduced-motion:reduce){.actor{transition:none}}
+.oldPapers {margin:17px 0 24px}
+.realCard small {color:var(--mint);font-weight:650}
+.realCard h2 {margin:.55em 0}
+.realCard .actions,.realLinks {justify-content:flex-start}
+.realCounts {display:flex;flex-wrap:wrap;gap:7px;margin:15px 0}
+.realCounts span {background:#f5f3ec;border-radius:9px;font-size:14px;padding:6px 10px}
+.realCounts b {color:var(--mint)}
+.realHelp,.originalHead,.scoreBand {margin:18px 0}
+.originalHead,.paperBar {flex-wrap:wrap;gap:10px}
+.originalHead>span,.originalHead>strong {color:var(--mint);font-variant-numeric:tabular-nums}
+.scoreBand {padding:17px 22px;border-left:4px solid var(--mint)}
+.scoreBand>b {display:block;font-size:19px;margin-bottom:5px}
+.scoreBand p {margin:4px auto}
+#paperTabs,.paperBar,.realPicks {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+#paperTabs button,.realPicks>* {padding:7px 18px;border-radius:10px;background:#f0ede6;color:#455560;font-weight:600}
+#paperTabs .hot,.realPicks .hot {color:white;background:var(--mint)}
+#paperTabs span {margin-left:auto;font-size:14px;color:var(--mint)}
+.originalGrid {display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
+.paperLeft {min-width:0}
+.paperBar {background:white;border:1px solid var(--rule);border-radius:13px 13px 0 0;margin:0;padding:10px}
+.paperBar a {margin-left:auto;font-size:13px}
+.paperViewport {background:white;overflow:auto;max-height:86dvh;border:1px solid var(--rule);border-top:none;border-radius:0 0 12px 12px}
+.paperViewport img,.audioTools img {display:block;width:100%;height:auto}
+.paperViewport.zoomed img {width:max(1050px,145%);max-width:none}
+.paperSide#realCard {top:12px;max-height:calc(100dvh - 24px)}
+.realPicks {display:grid;grid-template-columns:repeat(auto-fit,minmax(45px,1fr));gap:7px}
+.realPicks>* {text-align:center;background:white;border:1px solid #dcdad3;min-height:44px;line-height:1.6}
+.realPicks .good {background:#e0f5e9;color:#136146;border-color:#679f86}
+.realPicks .bad,.answerSheet .miss {background:#fff0e9;color:#bc4230}
+.realPicks button:hover {border-color:var(--mint)}
+.moveReal {margin:15px 0}
+.realMatrix {border-top:1px solid var(--rule);padding:11px 0}
+.realMatrix summary,.audioTools summary {cursor:pointer;color:var(--mint);font-weight:600}
+.realMatrix .answerSheet {margin:5px 0 10px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.realMatrix .answerSheet button {font-size:13px}
+.audioTools {padding:16px 18px;margin-bottom:12px}
+.audioTools audio,.audioTools input {width:100%;max-width:100%;margin:6px 0}
+#originalTest .refLine {margin-top:12px;overflow-wrap:anywhere}
+@media(max-width:920px){
+ .originalGrid {grid-template-columns:minmax(0,1fr) 267px;gap:12px}
+ .paperSide#realCard {padding:14px}
+ .realMatrix .answerSheet {grid-template-columns:repeat(5,minmax(0,1fr))}
+ .paperBar a {margin:0}
+ .realPicks>* {padding:6px 8px}
+}
+@media(max-width:720px){
+ .originalGrid {display:flex;flex-direction:column;gap:12px;align-items:stretch}
+ .paperSide#realCard {order:-1;position:static;max-height:none}
+ .realMatrix .answerSheet {grid-template-columns:repeat(auto-fit,minmax(35px,1fr))}
+ #paperTabs {gap:5px}
+ #paperTabs button {padding:6px 11px;font-size:14px}
+ .paperViewport {max-height:70vh}
+ .paperViewport.zoomed img {width:760px}
+ .realMatrix {padding:6px 0 0}
+ .realPicks,.moveReal {margin:8px 0}
+ .paperSide#realCard .actions {margin:8px 0 0}
+ .originalHead {font-size:14px;gap:8px}
+ .oldPapers {grid-template-columns:25px 1fr 17px}
+ .oldPapers>svg:first-child {grid-column:1;grid-row:1/3}
+ .oldPapers>svg:last-child {grid-column:3;grid-row:1/3}
+}

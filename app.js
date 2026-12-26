@@ -202,11 +202,16 @@ function silence(except) {
   });
   queue++;
   if (audio) {
+    audio.onended = audio.onerror = null;
     audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
     audio = null;
   }
   $$('.voicing').forEach((x) => x.classList.remove('voicing'));
 }
+// Reuse a single browser player even during rapid dialogue changes.
+let coursePlayer;
 function play(text, el, after, rate = db.speed) {
   const was = el?.classList.contains('voicing');
   silence();
@@ -218,7 +223,9 @@ function play(text, el, after, rate = db.speed) {
   }
   el?.classList.add('voicing');
   const token = queue;
-  audio = new Audio('assets/audio/' + clip[0] + '.mp3');
+  coursePlayer ??= new Audio();
+  audio = coursePlayer;
+  audio.src = 'assets/audio/' + clip[0] + '.mp3';
   audio.playbackRate = rate;
   const clear = () => {
     if (token === queue) {
@@ -429,6 +436,7 @@ function lessonPage(l, p) {
           )
           .join('');
       case 'talk':
+        if (typeof Scene !== 'undefined') return Scene.view(l);
         return `<div class="line"><p>先听一遍，再分角色朗读。</p>${btn('allTalk', ic('play', 13, true) + ' 连续播放', 'light small')}</div>${dialogue(l)}`;
       case 'listen':
       case 'read':
@@ -1040,6 +1048,7 @@ function render() {
     };
   }
   initPad();
+  if (page==='lesson' && partNow==='talk' && typeof Scene !== 'undefined') Scene.mount();
   if (page === 'jlpt' && typeof Study !== 'undefined') Study.mount();
   document.title = ($('#app h1')?.textContent || '日语自习室') + ' · JPHub';
   window.scrollTo(0, 0);

@@ -5,7 +5,7 @@ const Study = (() => {
  const loaded = new Map();
  let ready=false, level=5, tab='', query='', filter='all', pageNo=0, key='';
  let player=null, timer=0, strokes=0, run=0, transient=null, currentCard=null;
- const names={start:'学习总览',w:'词汇',k:'汉字',g:'语法',a:'真人精听',r:'分级阅读',m:'模拟考试'};
+ const names={start:'学习总览',w:'词汇',k:'汉字',g:'语法',a:'真人精听',r:'分级阅读',m:'模拟考试',p:'官方真题'};
  const kinds={w:'词条',k:'汉字',g:'语法点'};
  const state=()=>db.study??={level:5,cards:{},done:[],scores:{},active:null};
  const route=(mode,lv=level)=>'jlpt/N'+lv+'/'+mode;
@@ -49,7 +49,7 @@ const Study = (() => {
   <div class="line prepTop"><h1>JLPT 备考</h1><div class="levelSet" aria-label="选择学习级别">${[5,4,3,2,1].map(n=>url(tab,'N'+n,n===level?'hot':'',n)).join('')}</div></div>
   <div class="studyTabs">${tabs}</div>
   ${running?'<div class="returnExam">N'+running.level+' 模考仍在进行 '+url('m','回到试卷 '+ic('arr',16),'',running.level)+'</div>':''}
-  <div id="workspace">${tab==='start'?overview():kinds[tab]?library():tab==='a'?nativeList():tab==='r'?reads():mockIntro()}</div>
+  <div id="workspace">${tab==='start'?overview():kinds[tab]?library():tab==='a'?nativeList():tab==='r'?reads():tab==='p'?(typeof HistoryPractice==='undefined'?'<p>请刷新后重新加载题库。</p>':HistoryPractice.view(level)):mockIntro()}</div>
   <p class="refLine">级别为学习参考。词库与语法取自 OpenJLPT，笔顺来自 KanjiVG，录音有独立许可。 ${link('credits','查看来源与授权 '+ic('right',14))}</p></section>`;
  }
  const collect=t=>prepBank[t].map((x,i)=>[i,x]).filter(([,x])=>x[0]===level);
@@ -70,7 +70,10 @@ const Study = (() => {
   const row=(id,num,sub,side='')=>url(id,`<div class="prepIcon">${ic(iconFor[id],23)}</div><div><b>${names[id]}</b><p>${sub}</p></div><span>${num}${side} ${ic('right',15)}</span>`,'box deckRow');
   return `<section class="prepLead"><div><small>JLPT　/　N${level}</small><h2>${bk.map(b=>b.goal).join(' · ')}</h2><p>先完成课件，再练词卡、听写与阅读。每天每级每个备考模块计入一次学习目标。</p></div>${next ? link('lesson/'+next.id+'/'+nextPart(next.id), '学课件 · '+next.title+ic('arr',16),'primary'):link('catalog/'+bk[0].id,'复习课件','primary')}</section>
    <div class="deckGrid">${['w','k','g'].map(t=>{const [total,seen,d]=progressText(t);return row(t,total,'学习过 '+seen+' · 今天待复习 '+d)}).join('')}
-   ${row('a','25 段','完成 '+count('a')+' 段听写 · 另有 4 段名著朗读')}${row('r','3 篇','已精读 '+count('r')+' 篇 · 主旨与细节 · 逐题解析')}${row('m','1 套',state().scores[level]?'已有成绩 · 可复盘':'分段计时 · 交卷后统一查看解析')}</div>`;
+   ${row('a','25 段','完成 '+count('a')+' 段听写 · 另有 4 段名著朗读')}${row('r','3 篇','已精读 '+count('r')+' 篇 · 主旨与细节 · 逐题解析')}${row('m','1 套',state().scores[level]?'已有成绩 · 可复盘':'分段计时 · 交卷后统一查看解析')}</div>${officialLink()}`;
+ }
+ function officialLink(){
+  return url('p',ic('book',24)+'<b>官方真题 · N'+level+'</b><span>2012、2018 两辑　·　原版卷面与答题卡</span>'+ic('right',17),'prepBanner oldPapers');
  }
  function library(){
   const [n,seen,d]=progressText(tab);
@@ -346,7 +349,7 @@ const Study = (() => {
   const {qs,parts}=paper();
   const report=state().scores[level];
   const nativeCount=qs.filter(q=>q.group===3&&q.native>=0).length;
-  return `<div class="studyHead"><h2>N${level} 限时模拟卷</h2><p>共 ${qs.length} 题 · ${parts.reduce((a,b)=>a+b.min,0)} 分钟 · 采用分段限时，题量为本站设定。</p></div>
+  return `${officialLink()}<div class="studyHead"><h2>N${level} 本站模拟卷</h2><p>共 ${qs.length} 题 · ${parts.reduce((a,b)=>a+b.min,0)} 分钟 · 采用分段限时，题量为本站设定。</p></div>
   <div class="box sheet"><div class="paperParts">${parts.map(({name,min,start,end},i)=>`<div><small>第 ${i+1} 部分</small><h3 lang="ja">${name}</h3><p>${end-start} 题 · ${min} 分钟</p></div>`).join('')}</div>
   <ul><li>本卷由本站编排，阅读与精读区分开出题，部分听力与听写素材重合。每级固定一卷，重考会见到相同试题。</li>
   <li>开始后按实际时间倒计时。离开或关闭页面不会暂停，答题记录在本机自动保存。每部分提交后不能回到上一部分，休息后手动开始下一部分。</li>
@@ -449,11 +452,13 @@ const Study = (() => {
  }
 
  function cleanup(){
+  if(typeof HistoryPractice!=='undefined')HistoryPractice.cleanup();
   clearInterval(ticker);stop();
   $$('#app audio,#dialog audio').forEach(el=>el.pause());
  }
  function mount(){
   if(!ready)return;
+  if(tab==='p'&&typeof HistoryPractice!=='undefined')HistoryPractice.mount();
   tick();
   if($('#prepSearch')){
    $('#prepSearch').oninput=e=>{query=e.target.value;pageNo=0;$('#libraryResults').innerHTML=results()};
@@ -574,6 +579,7 @@ const Study = (() => {
  window.addEventListener('pagehide',cleanup);
  window.addEventListener('pageshow',e=>{if(e.persisted&&location.hash.startsWith('#jlpt'))mount()});
  const credits=()=>`<div class="single"><h1>备考资料与授权</h1><section class="box sheet">
+ <h3>官方真题</h3><p>出典　<a href="https://www.jlpt.jp/samples/sampleindex.html">日本語能力試験公式ウェブサイト(https://www.jlpt.jp/)</a>。2012、2018 年两辑问题集的卷面与正答表，按<a href="https://www.jlpt.jp/e/policy.html">官网使用政策</a>用于免费日语教学。第三方文章与官方音频仅提供原站入口。原版出版年份与命题场次无对应关系。</p>
  <h3>词典与语法</h3><p>分级主表与语法来自 <a href="https://github.com/evanclan/OpenJLPT">OpenJLPT</a>，含 EDRDG 的 JMdict 和 KANJIDIC2、Jonathan Waller 分级及 Tatoeba 例句。日文例句按编号链接至原贡献页。拓展词与中文释义参考 <a href="https://github.com/lxl66566/Japanese-Chinese-thesaurus">Japanese-Chinese-thesaurus</a> 与 <a href="https://github.com/5945ggh/jamdict-cn">jamdict-cn</a>。经筛选、重排和补译的词库以 <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> 共享。分级不是官方考纲，词义和例句可能对应不同义项。</p>
  <h3>笔顺</h3><p>KanjiVG © Ulrich Apel。仅提取笔画路径，笔顺数据沿用 <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>。字典笔画数与演示分笔可能略有不同。</p>
  <h3>真人录音与合成音频</h3><p><a href="https://tatoeba.org/ja/downloads">Tatoeba</a> 的录音按条标注贡献者及 <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 或 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。含非商业限制的录音仅供非商业使用。原句按 <a href="https://creativecommons.org/licenses/by/2.0/fr/">CC BY 2.0 FR</a> 署名，本站另译中文。</p>

@@ -14,7 +14,7 @@ test('JPHub browser checks', async (t) => {
   const server = http.createServer(async (req, res) => {
     const file = req.url.split('?')[0].slice(1) || 'index.html';
     if (
-      !/^(index\.html|(app|audio|course|library|progress|study)\.js|(style|study)\.css|assets\/(coast\.webp|skills\.webp|mark\.svg|audio\/[0-9a-f]{12}\.mp3|prep\/((prepBank|prepSounds|prepNative|prepStrokes|reading|listening|papers)\.js|(words|mock|native)\/(book)?[0-9-]+\.(mp3|flac))))$/.test(
+      !/^(index\.html|(app|audio|course|library|progress|study|scenes|history)\.js|(style|study|practice)\.css|assets\/(coast\.webp|skills\.webp|cast\.png|official\/(index\.js|20(12|18)-N[1-5](V|G|R|L|script)-\d+\.webp)|mark\.svg|audio\/[0-9a-f]{12}\.mp3|prep\/((prepBank|prepSounds|prepNative|prepStrokes|reading|listening|papers)\.js|(words|mock|native)\/(book)?[0-9-]+\.(mp3|flac))))$/.test(
         file,
       )
     ) {
@@ -29,6 +29,7 @@ test('JPHub browser checks', async (t) => {
         html: 'text/html',
         svg: 'image/svg+xml',
         webp: 'image/webp',
+        png: 'image/png',
         mp3: 'audio/mpeg',
         flac: 'audio/flac',
       }[file.split('.').pop()];
@@ -341,6 +342,49 @@ test('JPHub browser checks', async (t) => {
     await action('report');
     await action('wrong');
     assert.equal(await page.locator('.graded.ok:visible').count(),0);
+  });
+  await t.test('illustrated conversations support audio, character practice and scene changes',async()=>{
+    const act=a=>click('[data-a="scene:'+a+'"]');
+    await page.goto(base+'#lesson/1/talk');
+    await page.waitForSelector('#scene .bubble');
+    assert.equal(await page.locator('#scene .actor').count(),2);
+    await act('say-0');await page.waitForFunction(()=>audio?.currentTime>0);
+    await act('translation');assert.equal(await page.locator('.bubbleCN').count(),2);
+    await act('mode-2');
+    for(let j=0;j<2;j++){
+      const line=await page.evaluate(k=>lessons[0].talk[k][0],2*j+1);
+      const wrong=await page.evaluate(ja=>Array.from(document.querySelectorAll('.rolePick button.option')).findIndex(b=>b.querySelector('span').textContent!==ja),line);
+      await act('pick-'+wrong);assert(await page.textContent('#sceneFeedback'));
+      await page.locator('.rolePick .option').filter({hasText:line}).click();
+      await page.locator('.sceneDone').waitFor();
+      if(!j)await act('next');
+    }
+    assert((await read(page)).steps['1'].includes('talk'));
+    await page.goto(base+'#lesson/104/talk');
+    await page.waitForSelector('.actor.work');
+    await act('mode-1');
+    assert.equal(await page.locator('.rolePick .option').count(),3);
+    assert.equal(await page.locator('.bubble[lang="ja"],button.bubble').count(),0);
+  });
+  await t.test('official sheets have independent progress, answer keys, page links and timed sections',async()=>{
+    const act=a=>click('[data-a="paper:'+a+'"]');
+    await page.goto(base+'#jlpt/N5/p/2018');await act('startFree');
+    await page.waitForFunction(()=>document.querySelector('#facsimile img')?.naturalWidth>1000);
+    await act('pick-1');await act('flag');await page.reload();
+    await page.waitForSelector('#realCard .filled.here.flagged');
+    await act('part-3');assert.equal(await page.locator('#officialAudio details').count(),0);
+    page.once('dialog',d=>d.accept());await act('finish');
+    await page.waitForSelector('.scoreBand');
+    await act('part-3');await click('#officialAudio details summary');
+    assert((await read(page)).official['2018-N5'].done);
+    await page.goto(base+'#jlpt/N1/p/2012');await act('startTimed');
+    await act('part-2');
+    assert.match(await page.locator('#facsimile a').getAttribute('href'),/^https:\/\/www\.jlpt\.jp\/samples\/sample2012\/pdf\/N1R\.pdf/);
+    await page.evaluate(()=>{db.official['2012-N1'].until=1});
+    await act('resume');await page.waitForSelector('#chooseTrack');
+    await page.evaluate(()=>{db.official['2012-N1'].until=1});
+    await page.waitForSelector('.scoreBand');
+    assert((await read(page)).official['2012-N1'].done);
   });
   await t.test('missing optional resources leave main lessons intact', async () => {
     await page.route('**/prepBank.js*', r=>r.abort());
