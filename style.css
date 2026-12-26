@@ -301,7 +301,7 @@ p.muted:hover {
   letter-spacing: 0.04em;
   color: #5f615e;
 }
-.eyebrow a {
+.eyebrow .volumePicker {
   color: #b83e2d;
   background: #fbe1d2;
   padding: 4px 11px;
@@ -1476,7 +1476,7 @@ dialog p {
     font-size: 12px;
     gap: 9px;
   }
-  .eyebrow a {
+  .eyebrow .volumePicker {
     padding: 3px 8px;
   }
   .jptitle {
@@ -1669,6 +1669,67 @@ dialog p {
   #toast {
     bottom: 92px;
   }
+}
+.volumePicker {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 650;
+}
+.volumes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0,1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.volumes a {
+  display: block;
+  padding: 15px 16px 14px;
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  transition: background-color .15s, border-color .15s;
+}
+.volumes a:hover { border-color: #e69886 }
+.volumes a[aria-current] {
+  background: var(--soft);
+  border-color: #e79881;
+  color: #ae3823;
+}
+.volumes b { display: block; font-size: 17px }
+.volumes span, .bookMenu span, #wordCount {
+  color: #596870;
+  display: block;
+  font-size: 13px;
+  margin: 5px 0 0;
+}
+.bookMenu .hitRow { display: flex; gap: 14px; align-items: center }
+.bookMenu span { margin: 0 0 0 auto }
+.volumes .bar { height: 4px; margin: 10px 0 0 }
+.unitTabs.count3, .unitTabs.count4 { justify-content: flex-start; gap: 12px }
+.unitTabs.count3 button, .unitTabs.count4 button { flex: 1 }
+#wordCount { text-align: right }
+.crumb { flex-wrap: wrap }
+.sample b[lang=ja] { line-height: 1.85 }
+.volumes + .skills + .sectionTitle { margin: 24px 0 15px }
+@media (max-width: 960px) {
+  .volumes { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px }
+  .volumes a { padding: 11px 14px }
+}
+@media (max-width: 720px) {
+  .unitTabs.count4 { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  .unitTabs.count4, .unitTabs.count3 { gap: 2px }
+  .unitTabs.count4 button { font-size: 13px; padding-inline: 0 }
+  .volumes { gap: 7px; margin-bottom: 16px }
+  .volumes a { padding: 9px 8px; border-radius: 10px }
+  .volumes b { font-size: 15px }
+  .volumes span { font-size: 11px; margin-top: 2px }
+  .volumes .bar { margin-top: 6px }
+  .crumb { gap: 6px; font-size: 12px }
+  .sample b[lang=ja] { font-size: 16px }
+}
+@media (max-width: 359px) {
+  .volumes { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .unitTabs.count4 { grid-template-columns: repeat(2,minmax(0,1fr)) }
 }
 @media (max-width: 380px) {
   .hero {

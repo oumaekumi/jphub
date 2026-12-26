@@ -1,5 +1,5 @@
 // node tools/speech.cjs [optional alternate course file]
-const { lessons, basics, soundGroups } = require(process.argv[2] || '../course.js');
+const { lessons, basics, soundGroups } = require(process.argv[2] || '../library.js');
 const entries = new Map();
 function add(text, sound = text) {
   if (!entries.has(text)) entries.set(text, sound);

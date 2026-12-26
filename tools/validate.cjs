@@ -1,12 +1,28 @@
 // Run with Node.js from the root of the repository.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { lessons, units, soundGroups, basics } = require('../course.js');
+const { lessons, units, soundGroups, basics, books } = require('../library.js');
 const raw = fs.readFileSync('audio.js', 'utf8');
 const audio = JSON.parse(raw.match(/^const\s+audioMap\s*=\s*([\s\S]+);\s*$/)[1]);
 const check = (s) => assert(audio[s], 'Missing recording: ' + s);
-assert.equal(lessons.length, 24);
-assert.equal(units.length, 6);
+assert.equal(lessons.length, 104);
+assert.equal(units.length, 26);
+assert.deepEqual(books.map(b => b.end-b.start+1), [24,24,16,16,12,12]);
+assert.deepEqual(books.flatMap(b => b.unitIds), units.map((u, i) => i));
+assert.equal(new Set(books.map(b=>b.final)).size, books.length);
+for (const [i,l] of lessons.entries()) {
+  assert.equal(l.id,i+1);
+  const book=books[l.book-1];
+  assert(l.id>=book.start && l.id<=book.end);
+  assert.equal(l.no,l.id-book.offset);
+  assert.equal(new Set(l.words.slice(0,12).map(w=>w[2])).size,12,'Ambiguous core gloss in '+l.id);
+  if (i>=24) {
+    assert.equal(l.test[0].replace('（　）',l.test[1]).split('　')[0],l.talk[0][0]);
+    assert.notEqual(l.write[1].replaceAll('/',''),l.write[3]);
+    assert(l.read[0]!==l.listen[0]);
+  }
+}
+console.log('Distinct vocabulary spellings:',new Set(lessons.flatMap(l=>l.words.map(w=>w[0]))).size);
 for (const g of soundGroups)
   for (const [h, k, r] of g.chars) {
     assert(h && k && r);

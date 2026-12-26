@@ -23,6 +23,7 @@ function createProgress({ lessons, phases, storage }) {
   const lessonIds = new Set(lessons.map((l) => String(l.id)));
   const words = new Set(lessons.flatMap((l) => l.words.map((_, i) => l.id + '-' + i)));
   const tests = new Set(['0', ...lessons.map((l) => String(Math.ceil(l.id / 4)))]);
+  for (const l of lessons) if (l.book > 1) tests.add('b' + l.book);
   const problems = new Set(
     lessons.flatMap((l) =>
       ['listen', 'read', 'quiz', ...l.words.map((_, i) => 'w' + i)].map((k) => l.id + '-' + k),

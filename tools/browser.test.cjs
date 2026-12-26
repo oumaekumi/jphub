@@ -14,7 +14,7 @@ test('JPHub browser checks', async (t) => {
   const server = http.createServer(async (req, res) => {
     const file = req.url.split('?')[0].slice(1) || 'index.html';
     if (
-      !/^(index\.html|(app|audio|course|progress)\.js|style\.css|assets\/(coast\.webp|skills\.webp|mark\.svg|audio\/[0-9a-f]{12}\.mp3))$/.test(
+      !/^(index\.html|(app|audio|course|library|progress)\.js|style\.css|assets\/(coast\.webp|skills\.webp|mark\.svg|audio\/[0-9a-f]{12}\.mp3))$/.test(
         file,
       )
     ) {
@@ -180,8 +180,89 @@ test('JPHub browser checks', async (t) => {
       }),
     );
   });
+
+  await t.test('all 104 lessons, 26 units and 6 finals stay within scope', async () => {
+    await page.setViewportSize({width:375,height:812});
+    const report = await page.evaluate(() => {
+      const issues = [];
+      const open = hash => {
+        history.replaceState(null, '', '#' + hash);
+        render();
+        if (!document.querySelector('main h1') || document.documentElement.scrollWidth > innerWidth)
+          issues.push(hash);
+      };
+      const checkExam = (type, first, last, size) => {
+        open('exam/' + type);
+        if (exam.qs.length !== size || new Set(exam.qs.map(q => q.code)).size !== size)
+          issues.push('size ' + type);
+        for (const q of exam.qs) {
+          const id = Number(q.code.split('-')[0]);
+          if (id < first || id > last || new Set(q.values.slice(1,4)).size !== 3)
+            issues.push('options ' + q.code);
+        }
+      };
+      for (const b of books) {
+        for (const route of ['catalog/', 'practice/units/', 'practice/read/']) {
+          open(route + b.id);
+          if (document.querySelectorAll('.catalog > *').length !== b.unitIds.length)
+            issues.push(route + b.id);
+        }
+        for (const u of b.unitIds) checkExam(String(u+1),u*4+1,u*4+4,8);
+        checkExam(b.final,b.start,b.end,24);
+        for (let k=0; k<24; k++) {
+          answer(choice.opts.indexOf(choice.q.values[1]));
+          document.querySelector('[data-a=nextQ]').click();
+        }
+        if (db.exams[b.final] !== 100) issues.push(b.name);
+      }
+      for (const l of lessons) {
+        for (const phase of phases) {
+          open('lesson/' + l.id + '/' + phase);
+          if (phase === 'write') {
+            for (const part of l.write[1].split('/'))
+              [...document.querySelectorAll('#bank button')].find(b => b.textContent === part).click();
+            checkTiles();
+            if (!pass) issues.push('sentence ' + l.id);
+          }
+          if (['read','listen','quiz'].includes(phase)) {
+            answer(choice.opts.findIndex(a => a !== choice.q.values[1]));
+            if (pass || !db.errors.includes(l.id + '-' + phase)) issues.push('wrong ' + l.id);
+            document.querySelector('[data-a=retry]').click();
+            answer(choice.opts.indexOf(choice.q.values[1]));
+            if (!pass || db.errors.length) issues.push('retry ' + l.id);
+          }
+        }
+        checkExam('v' + l.id, l.id, l.id, 12);
+        open('home');
+      }
+      progressStore.validate(JSON.parse(JSON.stringify(db)));
+      return issues;
+    });
+    assert.deepEqual(report, []);
+    await page.reload();
+    assert.equal((await read(page)).exams.b6,100);
+    await click('[data-a=books]');
+    await click('dialog a[href="#catalog/3"]');
+    await click('a[href="#lesson/49/words"]');
+    await page.locator('.wordlist').first().waitFor();
+    assert.match(await page.title(), /第 01 课/);
+    assert.equal((await read(page)).current,49);
+  });
+  await t.test('a missing volume file cannot reset an advanced learner', async () => {
+    await page.goto(base+'#lesson/104/write');
+    await page.locator('#note').fill('記録を残す');
+    const before = await read(page);
+    await page.route('**/library.js*', route => route.abort());
+    await page.reload();
+    await page.getByText('课程文件未完整加载').waitFor();
+    assert.deepEqual(await read(page),before);
+    await page.unroute('**/library.js*');
+    await click('[data-a=reload]');
+    await page.locator('#note').waitFor();
+    assert.equal(await page.locator('#note').inputValue(),'記録を残す');
+  });
   await t.test('course and written scripts remain readable if the audio index fails', async () => {
-    await page.route('**/audio.js', (r) => r.abort());
+    await page.route('**/audio.js*', (r) => r.abort());
     await page.reload();
     await page.goto(base + '#lesson/24/grammar');
     await page.locator('.sample').first().waitFor();
