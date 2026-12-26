@@ -2,9 +2,16 @@
 
 课程编排参考[人民教育出版社的第二版初级书目](https://www.pep.com.cn/products/jc/dwhytsh/201711/t20171107_1920490.shtml)。JPHub 为独立编写的学习网站，与出版社无隶属关系。
 
-## 日语音频
+## JLPT 备考资料
 
-语音由 pyopenjtalk-plus 和 HTS Voice "Mei" (mei_normal) 合成。音频经过读音调整、剪裁静音、响度归一和 MP3 编码。Mei 由 MMDAgent Project Team 发布。Copyright © 2009–2013 Nagoya Institute of Technology, Department of Computer Science. [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/) · [MMDAgent](https://www.mmdagent.jp/). 本仓库包含合成后的朗读，不分发引擎和模型本体。
+- [OpenJLPT](https://github.com/evanclan/OpenJLPT/tree/cc55e75f14e911fa2ad6eb4d6fdfdf93e8779c40) 的词汇、汉字和语法经过筛选、字段重排、读音整理、增加中文释义与补充词条。含 EDRDG 的 JMdict、KANJIDIC2 数据，Jonathan Waller 等人的分级及 Tatoeba 例句。例句可从词卡按编号回到贡献页。词典及语法改编数据沿用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，详见[上游完整署名](assets/prep/notice/OpenJLPT.md)及[许可](assets/prep/notice/OpenJLPT.txt)。这些学习分级未经 JLPT 主办方认定。
+- 补充词汇及译文参考 [Japanese-Chinese-thesaurus](https://github.com/lxl66566/Japanese-Chinese-thesaurus/tree/efa75deba396a5cd43d532d8a71dfca961b944af)（The Unlicense）及 [jamdict-cn](https://github.com/5945ggh/jamdict-cn)（[MIT](assets/prep/notice/jamdict-cn.txt)），进行了读音与条目匹配，部分采用手工补译。多义词需结合语境判断。
+- [KanjiVG](https://github.com/KanjiVG/kanjivg/tree/9b39713b8901dbd8ac7fc69d27935168e3e44553) © Ulrich Apel。提取 2,383 字的笔画路径并重绘，笔顺库沿用 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)，见[原许可](assets/prep/notice/KanjiVG.txt)。
+- 真人原声来自 [Tatoeba](https://tatoeba.org/ja/downloads) 与 [LibriVox](https://librivox.org/)。文学原声由 ekzemplaro 朗读，分段与时间标注来自 Katsuya Iida 的 [Kokoro Speech Dataset](https://github.com/kaiidams/Kokoro-Speech-Dataset)。[逐条署名与原始链接](assets/prep/notice/voices.md)涵盖听写、长篇原声和模考引用的录音。**99 条 Tatoeba 录音采用 CC BY-NC 4.0，限非商业使用。** 其他素材的许可不能覆盖这一限制。
+
+## 合成日语音频
+
+课件、词汇读音及模考中的合成语音由 pyopenjtalk-plus 和 HTS Voice "Mei" (mei_normal) 合成。音频经过读音调整、剪裁静音、响度归一和 MP3 编码。Mei 由 MMDAgent Project Team 发布。Copyright © 2009–2013 Nagoya Institute of Technology, Department of Computer Science. [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/) · [MMDAgent](https://www.mmdagent.jp/). 本仓库包含合成后的朗读，不分发引擎和模型本体。
 
 ## 网站插画
 

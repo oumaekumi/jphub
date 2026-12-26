@@ -14,7 +14,7 @@ test('JPHub browser checks', async (t) => {
   const server = http.createServer(async (req, res) => {
     const file = req.url.split('?')[0].slice(1) || 'index.html';
     if (
-      !/^(index\.html|(app|audio|course|library|progress)\.js|style\.css|assets\/(coast\.webp|skills\.webp|mark\.svg|audio\/[0-9a-f]{12}\.mp3))$/.test(
+      !/^(index\.html|(app|audio|course|library|progress|study)\.js|(style|study)\.css|assets\/(coast\.webp|skills\.webp|mark\.svg|audio\/[0-9a-f]{12}\.mp3|prep\/((prepBank|prepSounds|prepNative|prepStrokes|reading|listening|papers)\.js|(words|mock|native)\/(book)?[0-9-]+\.(mp3|flac))))$/.test(
         file,
       )
     ) {
@@ -30,6 +30,7 @@ test('JPHub browser checks', async (t) => {
         svg: 'image/svg+xml',
         webp: 'image/webp',
         mp3: 'audio/mpeg',
+        flac: 'audio/flac',
       }[file.split('.').pop()];
       res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length });
       res.end(body);
@@ -260,6 +261,88 @@ test('JPHub browser checks', async (t) => {
     await click('[data-a=reload]');
     await page.locator('#note').waitFor();
     assert.equal(await page.locator('#note').inputValue(),'記録を残す');
+  });
+  await t.test('new study areas load on demand, keep old notes and save spaced reviews', async () => {
+    assert.equal(await page.evaluate(()=>typeof prepBank),'undefined');
+    await page.goto(base+'#lesson/1/write');
+    await page.fill('#note','手紙を書く');
+    await page.goto(base+'#jlpt/N5/w');
+    await page.waitForSelector('.deckItem');
+    await page.fill('#prepSearch','<img>');
+    assert.equal(await page.locator('.deckItem').count(),0);
+    await page.fill('#prepSearch','');
+    await click('.deckItem');
+    await click('[data-a="prep:knowCard"]');
+    await page.reload();
+    await page.waitForSelector('.deckItem');
+    const data=await read(page);
+    assert.equal(Object.keys(data.study.cards).length,1);
+    assert.equal(data.notes[1],'手紙を書く');
+    await page.goto(base+'#jlpt/N3/k');
+    await click('.deckk button');
+    await click('[data-a="prep:stroke0"]');
+    await click('[data-a="prep:stroke+"]');
+    assert.match(await page.textContent('#strokeView small'),/^1 \/ /);
+    await click('dialog [data-a=close]');
+    await page.goto(base+'#jlpt/N2/a');
+    await click('.clipButton');
+    await page.fill('#dictate',await page.textContent('#transcript b'));
+    await click('[data-a="prep:verify"]');
+    assert.match(await page.textContent('#dictResult'),/一致/);
+    await click('dialog .rec');
+    await page.waitForFunction(()=>recorder?.state==='recording');
+    await page.evaluate(()=>{ window.testTrack = recorder.stream.getAudioTracks()[0] });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>window.testTrack.readyState==='ended');
+    await page.goto(base+'#jlpt/N1/r');
+    await click('.textList button');
+    await page.evaluate(()=>document.querySelectorAll('#readForm input[value="0"]').forEach(el=>el.click()));
+    await page.fill('#readerLookup','日本');
+    await click('#readerMatches button');
+    await click('[data-a="prep:knowCard"]');
+    assert.equal(await page.locator('#readForm input:checked').count(),5);
+    await click('[data-a="prep:gradeRead"]');
+    assert((await read(page)).study.done.some(k=>k.startsWith('r1-')));
+    assert.equal(await page.locator('#readForm .no').count(),0);
+    assert((await read(page)).days[await page.evaluate(()=>day())].includes('study-1-r'));
+  });
+  await t.test('timed exam persists, expires, hides listening text and scores answers', async () => {
+    await page.goto(base+'#jlpt/N5/m');
+    const action=s=>click('[data-a="prep:'+s+'"]');
+    await action('begin');
+    await action('answer-2');
+    await action('flag');
+    const prev=(await read(page)).study.active;
+    await page.reload();
+    await page.waitForSelector('.answerSheet .here.flagged.filled');
+    assert.equal((await read(page)).study.active.deadline,prev.deadline);
+    await page.evaluate(()=>{db.study.active.deadline=Date.now()-1});
+    await action('nextPart');
+    page.once('dialog',d=>d.accept());
+    await action('submit');
+    await action('nextPart');
+    const q=await page.evaluate(()=>makePaper(5).qs[db.study.active.index]);
+    assert(!(await page.textContent('#app')).includes(q.text));
+    await action('hear');
+    assert.equal((await read(page)).study.active.heard.length,1);
+    await action('answer-'+q.ans);
+    page.once('dialog',d=>d.accept());
+    await action('submit');
+    await page.waitForSelector('.graded.ok');
+    assert.equal(await page.locator('.graded').count(),67);
+    assert.equal((await read(page)).study.active,null);
+    await page.reload();
+    await action('report');
+    await action('wrong');
+    assert.equal(await page.locator('.graded.ok:visible').count(),0);
+  });
+  await t.test('missing optional resources leave main lessons intact', async () => {
+    await page.route('**/prepBank.js*', r=>r.abort());
+    await page.goto(base+'#jlpt');
+    await page.getByText('备考资料未完整加载').waitFor();
+    await page.goto(base+'#lesson/1/write');
+    await page.fill('#note','ノート');
+    assert.equal((await read(page)).notes[1],'ノート');
   });
   await t.test('course and written scripts remain readable if the audio index fails', async () => {
     await page.route('**/audio.js*', (r) => r.abort());

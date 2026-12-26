@@ -1,0 +1,203 @@
+/* JLPT study and timed practice. Uses the same palette as the six volumes. */
+nav a {white-space:nowrap}
+.prep, .prepBanner, dialog {overflow-wrap:anywhere}
+.prepBanner, .prepLead, .deckRow, .returnExam {
+  display:flex; align-items:center; justify-content:space-between; gap:18px;
+}
+.prepBanner {
+  margin:-9px 0 29px; padding:14px 21px; border-radius:15px; color:#235e52;
+  background:#e6f2eb; border:1px solid #d4e8dd;
+}
+.prepBanner span:nth-child(3){flex:1; font-size:14px}
+.prepBanner:hover {background:#daeee3}
+.prepIcon {
+  display:inline-grid; place-items:center; flex:none; width:46px; height:46px;
+  background:var(--soft); color:#bc4836; border-radius:50%;
+}
+.prepBanner .prepIcon {width:32px;height:32px;background:#fffefa;color:var(--mint)}
+.prepTop {margin:5px 0 22px}
+.levelSet, .studyTabs {display:flex;gap:5px;flex-wrap:wrap}
+.levelSet {background:#eeede7; padding:4px; border-radius:14px}
+.levelSet a, .studyTabs a {padding:7px 18px; border-radius:11px; color:#58636a; font-weight:600}
+.levelSet a:hover, .studyTabs a:hover {color:var(--red)}
+.levelSet .hot, .levelSet .hot:hover {background:var(--ink);color:#fff}
+.studyTabs {border-bottom:1px solid var(--rule);padding-bottom:15px;margin-bottom:26px}
+.studyTabs .hot {color:#b8412f; background:#fbe7de}
+.prepLead {background:#f9eddf; border:1px solid #f5e3ce;border-radius:19px;padding:26px 32px;margin-bottom:21px}
+.prepLead small {font-size:14px;font-weight:700;color:#a8432f}
+.prepLead h2 {font-size:23px;margin:6px 0}
+.prepLead p {color:#6e655a;margin-bottom:0}
+.prepLead .primary {flex:none;max-width:40%;text-align:center;white-space:normal}
+.returnExam {padding:10px 20px;border-radius:12px;color:#984028;background:var(--soft);margin-bottom:16px}
+.deckGrid, .deckItems, .readingGrid, .paperGrid, .paperParts, .textList {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px;
+}
+.deckRow {width:100%;text-align:left;padding:23px;gap:15px}
+.deckRow div:not(.prepIcon) {flex:1}
+.deckRow p {font-size:14px;line-height:1.6;margin:3px 0 0}
+.deckRow b {font-size:18px}
+.deckRow>span {font-size:15px;font-weight:600;white-space:nowrap;color:var(--mint)}
+.deckRow>span svg {margin-left:6px}
+.deckRow:nth-child(2n) .prepIcon {color:var(--mint);background:#e6f3ed}
+.deckRow:nth-child(3n) .prepIcon {color:#426697;background:#e9f1fb}
+.deckRow:hover, .deckItem:hover, .clipButton:hover {border-color:#95c3b1; box-shadow:0 3px 12px #25483909; transform:translateY(-1px)}
+.refLine, .paperSide p {font-size:13px;color:#626c71}
+.refLine {margin:25px 0 14px}
+.refLine a, .single p a {color:var(--mint);text-decoration:underline;text-underline-offset:3px;display:inline}
+.studyHead {margin:26px 0 19px}
+.studyHead p {margin-bottom:0}
+.studyHead .actions {flex:none;margin:0}
+.studyHead .muted {margin-bottom:12px}
+.findBar, .pager, .pager>div, .studyFace {display:flex;align-items:center;gap:12px}
+.findBar input, .findBar select {
+  color:var(--ink);min-width:0;border:1px solid #deddd5;background:white;padding:10px 15px;
+  font:inherit;border-radius:12px; height:48px; margin:0; width:auto;
+}
+.findBar input {flex:1}
+.findBar select {max-width:45%}
+.pager {color:var(--faint);font-size:14px;justify-content:space-between; margin:15px 0}
+.deckItems {gap:10px}
+.deckItem,.clipButton {
+  background:white; border:1px solid var(--rule);border-radius:13px;min-width:0;
+  justify-content:space-between; text-align:left; padding:15px 18px;gap:14px;
+}
+.deckItem b {font-size:18px}
+.deckItem div {flex:1}
+.deckItem div small {display:block}
+.deckItem span {font-size:14px;max-width:58%;color:#475963;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.deckItem>small {color:var(--mint)}
+.deckk {grid-template-columns:repeat(9,minmax(0,1fr))}
+.deckk button {flex-direction:column;justify-content:center;gap:2px;text-align:center;padding:14px 2px}
+.deckk strong {font-size:31px}
+.actions.center, .studyFace {justify-content:center}
+.studyFace {padding:18px 0;text-align:center;font-size:32px}
+.cardGloss {text-align:center}
+.cardGloss h3 {margin:8px auto}
+.exLine {text-align:left;background:#f7f4ed;border-radius:12px;padding:15px;font-size:17px;line-height:2.1;margin:13px 0;color:var(--ink)}
+.exLine p {margin-bottom:0}
+.rating {margin-top:22px}
+.kanjiInfo {display:flex;align-items:center;gap:20px}
+#strokeView {text-align:center}
+#strokeView svg {display:block;background:#fff;border:1px solid #e7e2d8;border-radius:8px}
+.kanjiInfo p {margin:0;color:#495a60}
+.kanjiWords {margin:12px 0}
+.kanjiWords button {width:100%;text-align:left}
+dialog:has(.studyFace) .actions, #dialog:has(#dictation) .actions, .prep .actions {flex-wrap:wrap}
+.clipSet {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.clipButton {justify-content:center;padding:10px;color:#354952}
+.clipButton svg {color:var(--red)}
+.clipButton.seen,.clipButton.seen svg {color:var(--mint);background:#e5f2ea}
+#chapter,#dictation {display:block;width:100%;margin:10px 0}
+#dictate {min-height:105px;margin:16px 0 0}
+#dictResult {color:var(--mint);margin-top:12px}
+.transLines {position:relative;max-height:45vh;overflow:auto;margin-top:16px;overscroll-behavior:contain}
+.transLines .hitRow {padding:13px;gap:18px;justify-content:flex-start;width:100%;font-size:17px;text-align:left}
+.transLines .hitRow small {font-variant-numeric:tabular-nums;flex:none}
+.transLines .now {background:#e6f3ed;color:#185c48;border-radius:10px}
+.textList {grid-template-columns:1fr;gap:12px}
+.textList h2 {margin:6px 0}
+.textList small {color:var(--mint)}
+.readingGrid, .paperGrid {align-items:start;gap:22px}
+.readerColumn {position:sticky;top:18px;min-width:0}
+.readerTools {position:relative;z-index:1;margin-bottom:10px}
+#readerLookup {display:block;width:100%;font:inherit;font-size:15px;border:1px solid var(--rule);border-radius:12px;padding:11px 16px;color:var(--ink);background:white}
+#readerMatches:not(:empty) {position:absolute;top:100%;left:0;right:0;background:white;border:1px solid var(--rule);box-shadow:0 8px 18px #2030391a;padding:8px 16px;max-height:38vh;overflow:auto;border-radius:12px}
+#readerMatches .hitRow {width:100%;justify-content:flex-start;text-align:left;flex-wrap:wrap}
+.passageLong {overflow:auto;max-height:calc(100dvh - 103px);padding:20px 26px}
+.paperSide {position:sticky;top:20px;max-height:calc(100dvh - 44px);overflow:auto;padding:20px 26px}
+.passageLong p {line-height:2.15;font-size:18px;color:#303e44;white-space:pre-line;margin:0 0 16px}
+#readForm fieldset {border:none;min-width:0;padding:0 0 20px;margin:0}
+#readForm legend {font-weight:650;margin:0 0 9px;padding:0}
+#readForm label {display:flex;align-items:baseline;cursor:pointer;gap:12px;border-radius:10px;padding:9px 10px}
+#readForm input {width:16px;height:16px;flex:none;accent-color:var(--mint);margin:0}
+#readForm label:hover, #readForm label:has(:checked), .option.chosen {background:#e8f5ec;color:#225f50;border-color:#80bca6}
+#readForm label:focus-within {outline:2px solid var(--mint)}
+.prep .yes {color:#1f7359}
+.prep .no {color:#b03b25}
+.paperParts {grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:16px}
+.paperParts>div {padding:15px;border-radius:12px;background:#f8f7f3}
+.paperParts h3 {margin:4px 0}
+.paperParts p {margin:3px 0}
+.paperParts .bar {color:var(--mint)}
+.prep li {margin:10px 0}
+.paperGrid {grid-template-columns:minmax(0,1fr) 310px}
+#remaining {font-variant-numeric:tabular-nums;font-size:27px;letter-spacing:1px}
+.paperSide {padding:18px}
+.answerSheet {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:16px 0}
+.answerSheet button {background:#f5f4ef;border-radius:7px;position:relative;height:34px;font-size:14px}
+.answerSheet .filled {background:#d9efe3;color:#185542}
+.answerSheet .here {outline:2px solid var(--ink)}
+.answerSheet .flagged:after {content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--red)}
+.graded {padding:16px 21px;margin-bottom:9px}
+.graded summary {cursor:pointer}
+.graded.ok summary {color:var(--mint)}
+.graded p {color:#3f5057}
+#reviewQs.missed .ok {display:none}
+@media(min-width:721px) and (max-width:1140px){
+  .top {gap:2.6vw} nav {gap:1.8vw}
+}
+@media(min-width:721px) and (max-width:980px){
+  nav a svg {display:none}
+  .deckRow {padding:17px;gap:10px}
+  .deckRow>span svg {display:none}
+  .deckk {grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .paperGrid {grid-template-columns:1fr}
+  .paperSide {max-height:none;position:static}
+  .answerSheet {grid-template-columns:repeat(auto-fit,minmax(36px,1fr))}
+  .levelSet a,.studyTabs a {padding:6px 12px;font-size:15px}
+  .prepLead {padding:22px}
+  .prepLead h2 {font-size:20px}
+  .studyHead.line {flex-wrap:wrap}
+}
+@media(max-width:720px){
+  nav a {width:20%;font-size:clamp(11px,3vw,12px)}
+  .prepBanner {font-size:15px;padding:12px;gap:10px;display:grid;grid-template-columns:32px 1fr 17px;margin:0 0 20px}
+  .prepBanner .prepIcon {grid-row:span 2}
+  .prepBanner span:nth-child(3) {grid-column:2;font-size:12px;margin-top:-8px}
+  .prepBanner>svg {grid-column:3;grid-row:1/3}
+  .prepTop, .prepLead {display:block}
+  .prepTop h1 {font-size:25px;margin-bottom:13px}
+  .levelSet a {flex:1;padding:7px 5px}
+  .studyTabs {gap:3px;margin-bottom:15px;padding-bottom:12px}
+  .studyTabs a {font-size:14px;padding:7px 10px}
+  .prepLead .primary {max-width:none;margin-top:14px}
+  .deckGrid, .readingGrid, .deckItems {grid-template-columns:minmax(0,1fr);gap:9px}
+  .deckRow {padding:15px;gap:11px}
+  .deckRow b {font-size:16px}
+  .deckRow p {font-size:13px}
+  .deckRow>span {font-size:14px}
+  .deckRow>span svg {margin-left:0}
+  .prepIcon {width:36px;height:36px}
+  .studyHead {margin:20px 0 14px}
+  .studyHead h1 {font-size:21px}
+  .deckk {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .deckItem {padding:10px 13px}
+  .deckItem b {font-size:16px}
+  .deckk strong {font-size:26px}
+  .findBar {gap:8px}
+  .findBar input,.findBar select {font-size:15px;padding:7px}
+  .studyFace {font-size:28px}
+  .kanjiInfo {gap:12px}
+  #strokeView svg {width:102px}
+  .clipSet {gap:6px}
+  .clipButton {padding:10px 4px;font-size:14px;gap:5px}
+  .readerColumn {position:static}
+  .readerTools {position:sticky;top:5px}
+  .passageLong {position:static;padding:17px;max-height:none}
+  .passageLong p {font-size:16px}
+  .paperParts {gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .paperParts h3 {font-size:16px}
+  .paperParts>div {padding:11px}
+  .paper .studyHead {position:sticky;top:0;padding:9px 0;z-index:2;background:var(--paper);flex-wrap:nowrap}
+  .paperGrid .sheet {padding:16px}
+  #remaining {font-size:21px}
+  .answerSheet {grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@media(max-width:380px){
+  .kanjiInfo {flex-direction:column}
+  .studyTabs a {padding:6px 8px}
+  .paperParts {grid-template-columns:1fr}
+  .deckRow .prepIcon {display:none}
+}

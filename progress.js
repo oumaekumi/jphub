@@ -30,6 +30,7 @@ function createProgress({ lessons, phases, storage }) {
     ),
   );
   const activities = new Set([
+    ...[1,2,3,4,5].flatMap(n=>[...'wkgarm'].map(t=>'study-'+n+'-'+t)),
     ...lessons.flatMap((l) => phases.map((p) => l.id + '-' + p)),
     ...[...words].map((w) => 'card-' + w),
     ...[...tests, 'kana', 'errors', ...[...lessonIds].map((n) => 'v' + n)].map((v) => 'exam-' + v),
@@ -62,8 +63,45 @@ function createProgress({ lessons, phases, storage }) {
     const d = new Date(s + 'T00:00:00Z');
     return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s;
   }
+  // v1 backups may predate the optional study area.
+  function validateStudy(s) {
+    const level = n => Number.isInteger(n) && n >= 1 && n <= 5;
+    const num = (n,max) => Number.isInteger(n) && n >= 0 && n <= max;
+    const keys = ['level','cards','done','scores','active'];
+    record(s, keys);
+    check(level(s.level));
+    dict(s.cards, k => /^[wkg](0|[1-9][0-9]{0,4})$/.test(k) && Number(k.slice(1))<({w:11479,k:2383,g:526})[k[0]], v => {
+      check(Array.isArray(v) && v.length===2 && num(v[0],5) && date(v[1]));
+    });
+    check(Array.isArray(s.done) && s.done.length <= 1500 &&
+      s.done.every(k => /^(r|a|l)[1-5]-\d{1,3}$/.test(k)) && new Set(s.done).size === s.done.length);
+    function answers(a) {
+      check(Array.isArray(a) && a.length>0 && a.length<=150 && a.every(x=> x === -1 || num(x,3)));
+    }
+    dict(s.scores,k=>/^[1-5]$/.test(k),v=>{
+      record(v,['date','answers','version']);
+      check(date(v.date) && num(v.version,100));
+      answers(v.answers);
+    });
+    if(s.active !== null) {
+      const a=s.active;
+      record(a,['level','part','index','deadline','answers','flags','heard','version']);
+      check(level(a.level) && num(a.part,2) && num(a.index,149) && num(a.version,100));
+      check(Number.isSafeInteger(a.deadline) && a.deadline>=0);
+      answers(a.answers);
+      for(const list of [a.flags,a.heard])
+        check(Array.isArray(list) && list.length<=a.answers.length &&
+          new Set(list).size===list.length && list.every(n=>num(n,a.answers.length-1)));
+    }
+  }
   function validate(d) {
-    record(d, Object.keys(fresh()));
+    record(d);
+    const keys = Object.keys(fresh());
+    if (own(d,'study')) {
+      keys.push('study');
+      validateStudy(d.study);
+    }
+    record(d, keys);
     check(d.v === 1 && Number.isInteger(d.current) && lessonIds.has(String(d.current)));
     check([0.7, 0.85, 1, 1.15].includes(d.speed) && [1, 3, 5, 8].includes(d.goal));
     unique(d.stars, words);

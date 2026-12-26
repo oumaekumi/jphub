@@ -183,6 +183,7 @@ function header(page, volume) {
     ['home', '学习首页', 'home'],
     ['catalog', '课程目录', 'book'],
     ['practice', '专项训练', 'target'],
+    ['jlpt', 'JLPT 备考', 'chart'],
     ['review', '复习本', 'mark'],
   ];
   const active =
@@ -305,6 +306,7 @@ function home() {
  <h1>${l.title}</h1><div class="jptitle" lang="ja">${l.jp}${sound(l.jp)}</div>
  <div class="start">${link('lesson/' + id + '/' + nextPart(id), (completed(id) ? '复习课程' : started ? '继续学习' : '开始学习') + ic('arr', 20), 'primary')}<span>${ic('clock', 16)} 约 ${[25,30,35,40,45,45][l.book-1]} 分钟</span></div></div></section>
  ${skillCards(id)}
+ ${link('jlpt', '<span class="prepIcon">'+ic('chart',21)+'</span><b>JLPT 备考</b><span>N5 – N1　·　词汇与汉字、真人听力、分级阅读、限时模考</span>'+ic('right',17), 'prepBanner')}
  <div class="columns"><section><div class="line sectionTitle"><h2>课程学习</h2>${link('catalog', '全部课程 ' + ic('right', 16), 'muted')}</div>
  <div class="unitTabs count${b.unitIds.length}">${b.unitIds.map(i => btn('unit:' + i, '第' + (b.id === 1 ? '一二三四五六'[i] : unitNo(i)) + '单元', unitShown === i ? 'selected' : '')).join('')}</div>
  ${unitList(unitShown)}</section>${progress()}</div>`;
@@ -885,8 +887,8 @@ function about() {
   return `<div class="single">${head('从五十音到 N1', '按分册循序学习，也可以先做综合测验，再按错题回到课件。')}
  <div class="box sheet">${books.map(b=>`<article><h3><em>${b.level}</em>　${b.name} <small>已完成 ${bookDone(b)} / ${b.end - b.start + 1} 课</small></h3><p>${b.goal}</p>${link('catalog/'+b.id, '进入课程 '+ic('arr'), 'light small')}</article>`).join('')}
  <h3>课程说明</h3><p>按《新版中日交流标准日本语》第二版六册课序和主题编排的原创精讲。共 104 课，每课 12 个核心词条，另有 12 个补充或单元复习词条。课程没有收录教材原文或原版音频。</p>
- <p>级别用于安排学习顺序，练习成绩仅反映本站表现。准备 N1 还需要扩充词汇、听真人长篇材料并做限时真题练习。</p>
- <p>音频使用 Open JTalk 与 HTS Voice “Mei” 合成，适合反复听辨，语调可能与真人不同。录音和写作采用自主对照，不自动判分。进度保存在当前浏览器，可从头像菜单导出。</p>
+ <p>级别用于安排学习顺序，练习成绩仅反映本站表现。备考区提供分级词卡、真人原声、长篇精读与分段计时模考。完成训练不等于达到考试合格标准。</p><div class="actions">${link('jlpt','进入 JLPT 备考','primary')}${link('credits','资料与授权','light')}</div>
+ <p>课件和词卡使用 Open JTalk 与 HTS Voice “Mei” 合成发音，语调可能与真人不同。备考区另有真人精听和文学朗读。录音和写作采用自主对照，不自动判分。进度保存在当前浏览器，可从头像菜单导出。</p>
  <a class="muted" href="https://github.com/oumaekumi/jphub">GitHub · oumaekumi/jphub ${ic('right')}</a></div></div>`;
 }
 function search() {
@@ -986,6 +988,7 @@ function updateRing() {
   if (ring) ring.style.setProperty('--portion', Number(ring.dataset.portion) + '%');
 }
 function render() {
+  if (typeof Study !== 'undefined') Study.cleanup();
   if (!libraryReady) {
     $('#app').innerHTML = '<section class="box sheet"><h1>课程文件未完整加载</h1><p>本机记录未改动。请检查网络或重新解压离线包，再重试。</p>' + btn('reload', '重新加载', 'primary') + '</section>';
     return;
@@ -1006,6 +1009,9 @@ function render() {
   let view;
   if (page === 'lesson' && lessons[Number(a) - 1] && phases.includes(b))
     view = lessonPage(lessons[Number(a) - 1], b);
+  else if (page === 'jlpt' || page === 'credits')
+    view = typeof Study === 'undefined' ? '<h1>备考组件未加载，请刷新后重试</h1>' :
+      page === 'credits' ? Study.credits() : Study.view(a,b);
   else if (page === 'catalog') view = catalog(resolveBook(a));
   else if (page === 'practice') view = practice(a, resolveBook(b));
   else if (page === 'review') view = review(a);
@@ -1034,6 +1040,7 @@ function render() {
     };
   }
   initPad();
+  if (page === 'jlpt' && typeof Study !== 'undefined') Study.mount();
   document.title = ($('#app h1')?.textContent || '日语自习室') + ' · JPHub';
   window.scrollTo(0, 0);
   $('#app').focus({ preventScroll: true });
